@@ -10,7 +10,8 @@ export async function POST(req: Request): Promise<Response> {
   return new Response(null, { status: 204, headers: { "set-cookie": sessionCookie(s) } });
 }
 
-/** 204 when the browser has a session, 401 otherwise. */
+/** 200 with the mode when the browser has a session, 401 otherwise. */
 export async function GET(req: Request): Promise<Response> {
-  return readSession(req) ? new Response(null, { status: 204 }) : json({ code: "no-session" }, 401);
+  if (!readSession(req)) return json({ code: "no-session" }, 401);
+  return json({ mode: process.env.FAL_MODE === "mock" ? "mock" : "live" });
 }

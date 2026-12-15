@@ -146,6 +146,38 @@ describe("useChat", () => {
     expect(created).toHaveBeenCalledTimes(1);
   });
 
+  test("moving to the new chat's URL keeps the running stream", async () => {
+    let push!: (e: StreamEvent) => void;
+    let end!: () => void;
+    const enc = new TextEncoder();
+    mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages"))
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(c) {
+              push = (e) => c.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`));
+              end = () => c.close();
+            },
+          }),
+        );
+      return jsonRes({}, 404);
+    });
+    let id: string | undefined;
+    const { result, rerender } = renderHook(() => useChat(id, { backoffMs: [0, 0, 0], onCreated: (c) => (id = c) }));
+    await act(async () => {
+      void result.current.send("a cup", []);
+    });
+    await waitFor(() => expect(id).toBe("c1"));
+    rerender();
+    await act(async () => {
+      push(snap("r1", [text("a", "x")], "finished"));
+      end();
+    });
+    await waitFor(() => expect(result.current.items.some((i) => i.id === "a")).toBe(true));
+    expect(result.current.status).toBe("idle");
+  });
+
   test("daily limit shows a notice with the demo action", async () => {
     mockFetch((u) => {
       if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });

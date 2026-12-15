@@ -88,6 +88,8 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   const responseId = useRef<string | undefined>(undefined);
   const lastSend = useRef<{ text: string; attachments: AttachmentRef[] } | null>(null);
   const creating = useRef<Promise<{ id: string; token: string }> | null>(null);
+  /** A chat this hook created: when the URL changes to it, keep the live state and stream. */
+  const createdHere = useRef<string | null>(null);
 
   /** The open chat, created on first need (a send or an upload). Parallel callers share one request. */
   const ensure = useCallback((title: string): Promise<{ id: string; token: string }> => {
@@ -105,6 +107,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
       if (!res.ok) throw await codeOf(res);
       const c = (await res.json()) as { id: string; token: string };
       chat.current = c;
+      createdHere.current = c.id;
       upsertChat({ id: c.id, token: c.token, title, updatedAt: Date.now() });
       optsRef.current.onCreated?.(c.id);
       return c;
@@ -188,6 +191,8 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
 
   // Load an existing chat, and re-attach to anything still running.
   useEffect(() => {
+    if (chatId && chatId === createdHere.current) return;
+    createdHere.current = null;
     live.current?.abort();
     responseId.current = undefined;
     busy.current = false;
@@ -201,7 +206,6 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
       optsRef.current.onMissing?.();
       return;
     }
-    if (chat.current?.id === chatId) return; // just created here; state is already live
     chat.current = { id: meta.id, token: meta.token };
     const signal = begin();
     dispatch({ type: "loading" });
@@ -320,6 +324,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   const startNew = useCallback(() => {
     live.current?.abort();
     chat.current = null;
+    createdHere.current = null;
     responseId.current = undefined;
     busy.current = false;
     dispatch({ type: "reset" });
