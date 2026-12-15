@@ -11,7 +11,7 @@ export function UserMessage({ item }: { item: Item }) {
             a.url && (a.mimeType ?? "").startsWith("image/") ? (
               <img key={i} src={a.url} alt="" className="size-16 rounded-[8px] border border-rule object-cover" />
             ) : (
-              <span key={i} className="rounded-[8px] border border-rule px-2 py-1 font-mono text-[12px] text-muted">
+              <span key={i} className="rounded-[8px] border border-rule px-2 py-1 type-label">
                 {a.kind === "artifact" ? "Earlier result" : (a.name ?? "Video")}
               </span>
             ),

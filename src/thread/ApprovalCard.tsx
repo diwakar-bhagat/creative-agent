@@ -14,7 +14,7 @@ export function ApprovalCard({ item, onAnswer }: { item: Item; onAnswer: OnAnswe
 
   if (done || item.state === "answered") {
     return (
-      <p data-kind="approval" className="font-mono text-[13px] text-muted">
+      <p data-kind="approval" className="type-label">
         {done === "approve" ? "Approved" : done === "reject" ? "Rejected" : "Answered"}
       </p>
     );

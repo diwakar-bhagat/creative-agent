@@ -29,7 +29,7 @@ export function AttachmentChip({ a, onRemove }: { a: Pending; onRemove: () => vo
         {a.status === "error" ? (
           <span className="text-[12px] text-danger">{a.error}</span>
         ) : a.status === "uploading" ? (
-          <span className="font-mono text-[12px] text-muted tabular-nums">{a.pct}%</span>
+          <span className="type-label">{a.pct}%</span>
         ) : null}
       </span>
       <button

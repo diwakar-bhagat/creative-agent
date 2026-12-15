@@ -32,7 +32,7 @@ export function InviteGate() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[400px] flex-col justify-center gap-8 px-5 py-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[32px] leading-[1.1]">Creative agent</h1>
+        <h1 className="type-display">Creative agent</h1>
         <p className="text-muted">Describe an image or video, and an agent on fal makes it. Enter your invite code to start.</p>
       </div>
       <form onSubmit={submit} noValidate className="flex flex-col gap-2">

@@ -8,7 +8,7 @@ export function ActivityLine({ item }: { item: Item }) {
   const [open, setOpen] = useState(false);
   const secs = item.durationMs ? ` · ${Math.max(1, Math.round(item.durationMs / 1000))}s` : "";
   return (
-    <div data-kind="activity" className="font-mono text-[13px] text-muted">
+    <div data-kind="activity" className="type-label">
       <button
         type="button"
         aria-expanded={open}

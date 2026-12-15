@@ -126,7 +126,7 @@ function EmptyHeading() {
   const shown = useShown();
   return (
     <div className={`t-stagger mx-auto flex max-w-[560px] flex-col items-center gap-3 text-center ${shown ? "is-shown" : ""}`}>
-      <h1 className="t-stagger-line text-[34px] leading-[1.1] sm:text-[46px]">What should we make?</h1>
+      <h1 className="t-stagger-line type-display">What should we make?</h1>
       <p className="t-stagger-line t-stagger-line--2 text-[16px] text-muted">Describe an image or a short video in plain words, or start from one of these.</p>
     </div>
   );

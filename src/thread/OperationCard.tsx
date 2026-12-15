@@ -28,7 +28,7 @@ export function OperationCard({ item }: { item: Item }) {
       transition={MORPH}
       className="flex max-w-[640px] flex-col gap-2.5 rounded-[14px] border border-rule px-4 py-3"
     >
-      <div className="flex items-baseline justify-between gap-3 font-mono text-[13px] text-muted">
+      <div className="flex items-baseline justify-between gap-3 type-label">
         <span className="truncate">{meta}</span>
         {pct !== undefined && running && <span className="tabular-nums">{pct}%</span>}
       </div>

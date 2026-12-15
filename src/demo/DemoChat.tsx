@@ -12,7 +12,7 @@ export function DemoChat() {
           I have an invite code
         </Link>
       </header>
-      <p className="mx-auto w-full max-w-[720px] px-4 pt-3 font-mono text-[13px] text-muted sm:px-6">
+      <p className="mx-auto w-full max-w-[720px] px-4 pt-3 type-label sm:px-6">
         A recorded example. Nothing here runs live.
         {!DEMO_IS_RECORDED_LIVE && " The media are placeholders until a live run is recorded."}
       </p>

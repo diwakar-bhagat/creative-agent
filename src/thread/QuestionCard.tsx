@@ -16,7 +16,7 @@ export function QuestionCard({ item, onAnswer }: { item: Item; onAnswer: OnAnswe
 
   if (answered !== null || item.state === "answered") {
     return (
-      <p data-kind="question" className="font-mono text-[13px] text-muted">
+      <p data-kind="question" className="type-label">
         {answered !== null ? `Answered: ${answered}` : "Answered"}
       </p>
     );
@@ -59,7 +59,7 @@ export function QuestionCard({ item, onAnswer }: { item: Item; onAnswer: OnAnswe
 
   return (
     <section data-kind="question" className="enter flex max-w-[640px] flex-col gap-4 rounded-[14px] border border-rule px-4 py-3.5">
-      {item.prompt && <p className="font-mono text-[13px] text-muted">{item.prompt}</p>}
+      {item.prompt && <p className="type-label">{item.prompt}</p>}
       {item.questions.map((q) => (
         <fieldset key={q.id} className="flex flex-col gap-2">
           <legend className="mb-2">{q.text}</legend>

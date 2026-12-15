@@ -39,7 +39,7 @@ export function HistoryRail({ activeId, spentUsd, mode, onNavigate }: Props) {
         ) : (
           groups.map((g) => (
             <section key={g.label} className="pt-4">
-              <h2 className="px-2 pb-1 font-mono text-[12px] text-muted">{g.label}</h2>
+              <h2 className="px-2 pb-1 type-label">{g.label}</h2>
               <ul className="flex flex-col">
                 {g.items.map((c) => (
                   <li key={c.id}>
@@ -60,7 +60,7 @@ export function HistoryRail({ activeId, spentUsd, mode, onNavigate }: Props) {
           ))
         )}
       </nav>
-      <div className="flex flex-col gap-1 border-t border-rule px-5 py-3 font-mono text-[12px] text-muted">
+      <div className="flex flex-col gap-1 border-t border-rule px-5 py-3 type-label">
         {activeId && typeof spentUsd === "number" && <span>${spentUsd.toFixed(2)} spent this chat</span>}
         {mode === "mock" && <span>Mock mode: replays recorded runs</span>}
         <Link to="/demo" onClick={onNavigate} className="min-h-11 self-start leading-[44px] hover:text-fg sm:min-h-0 sm:leading-normal">

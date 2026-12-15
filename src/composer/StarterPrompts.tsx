@@ -18,7 +18,7 @@ export function StarterPrompts({ onPick }: { onPick: (s: Starter) => void }) {
             onClick={() => onPick(s)}
             className="press flex min-h-11 w-full flex-col items-start gap-1 rounded-[14px] border border-rule bg-surface px-4 py-3.5 text-left hover:border-muted/40"
           >
-            <span className="font-mono text-[12px] text-muted">
+            <span className="type-label">
               {s.tag}
               {s.needsPhoto ? " · uses your photo" : ""}
             </span>
