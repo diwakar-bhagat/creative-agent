@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { COPY, type AgentAnswer, type AgentPhase, type AttachmentRef, type StreamEvent, type ThreadItem } from "../shared/types";
 import { getChat, patchChat, upsertChat } from "./history";
 import { readSse } from "./sse";
+import { summarize } from "./summary";
 
 type End = "finished" | "waiting" | "detached" | "error";
 type UserItem = Extract<ThreadItem, { kind: "user" }>;
@@ -377,6 +378,19 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
     const flat = flattenTurns(state.turns);
     return state.notice ? [...flat, state.notice] : flat;
   }, [state.turns, state.notice]);
+
+  // Keep the history rail's row current: what this chat cost and what it made. Writes only on
+  // change, so a stream of snapshots does not rewrite storage each time.
+  const summary = useMemo(() => summarize(items), [items]);
+  const chatIdNow = chat.current?.id;
+  useEffect(() => {
+    if (!chatIdNow) return;
+    const cur = getChat(chatIdNow);
+    if (!cur) return;
+    const spent = state.loading ? cur.spentUsd : state.spentUsd;
+    if (cur.spentUsd === spent && cur.summary === summary) return;
+    patchChat(chatIdNow, { spentUsd: spent, summary: summary ?? cur.summary });
+  }, [chatIdNow, state.spentUsd, state.loading, summary]);
 
   return {
     items,

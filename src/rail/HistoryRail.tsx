@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { groupByDay, listChats } from "../chat/history";
 
-type Props = { activeId?: string; spentUsd?: number; mode?: "live" | "mock"; onNavigate?: () => void };
+type Props = { activeId?: string; mode?: "live" | "mock"; onNavigate?: () => void };
 
-/** This browser's chats, newest first, and what the open chat has cost. */
-export function HistoryRail({ activeId, spentUsd, mode, onNavigate }: Props) {
+/** This browser's chats, newest first: each row its name, what it made and what it cost. */
+export function HistoryRail({ activeId, mode, onNavigate }: Props) {
   const [chats, setChats] = useState(listChats);
   useEffect(() => {
     const refresh = () => setChats(listChats());
@@ -48,10 +48,14 @@ export function HistoryRail({ activeId, spentUsd, mode, onNavigate }: Props) {
                       onClick={onNavigate}
                       aria-current={c.id === activeId ? "page" : undefined}
                       title={c.title}
-                      className="flex min-h-11 items-center gap-2 rounded-[8px] px-2 text-[14px] text-muted hover:bg-surface hover:text-fg aria-[current=page]:bg-surface aria-[current=page]:text-fg sm:min-h-8"
+                      className="group flex min-h-11 items-center gap-3 rounded-[10px] px-2 py-1.5 text-[14px] text-muted hover:bg-surface hover:text-fg aria-[current=page]:bg-surface aria-[current=page]:text-fg"
                     >
-                      <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate">{c.title}</span>
+                        {c.summary && <span className="type-label truncate">{c.summary}</span>}
+                      </span>
                       {c.activeResponseId && <span aria-label="running" className="pulse size-1.5 shrink-0 rounded-full bg-fg" />}
+                      {typeof c.spentUsd === "number" && <span className="type-label shrink-0">${c.spentUsd.toFixed(2)}</span>}
                     </Link>
                   </li>
                 ))}
@@ -61,7 +65,6 @@ export function HistoryRail({ activeId, spentUsd, mode, onNavigate }: Props) {
         )}
       </nav>
       <div className="flex flex-col gap-1 border-t border-rule px-5 py-3 type-label">
-        {activeId && typeof spentUsd === "number" && <span>${spentUsd.toFixed(2)} spent this chat</span>}
         {mode === "mock" && <span>Mock mode: replays recorded runs</span>}
         <Link to="/demo" onClick={onNavigate} className="min-h-11 self-start leading-[44px] hover:text-fg sm:min-h-0 sm:leading-normal">
           Demo chat

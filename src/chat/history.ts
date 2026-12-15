@@ -2,7 +2,17 @@
  * This browser's chat list. fal's own conversation list is never shown: every invited
  * person shares one fal account, so it would hold everyone's chats.
  */
-export type ChatMeta = { id: string; token: string; title: string; updatedAt: number; activeResponseId?: string };
+export type ChatMeta = {
+  id: string;
+  token: string;
+  title: string;
+  updatedAt: number;
+  activeResponseId?: string;
+  /** What the chat has cost so far, as fal last reported it. Missing on chats from older versions. */
+  spentUsd?: number;
+  /** What it made, e.g. "2 images · 1 video". */
+  summary?: string;
+};
 
 const KEY = "ca_chats_v1";
 const MAX = 100;

@@ -43,7 +43,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
   const uploadContext = useCallback(() => chat.ensureChat(), [chat.ensureChat]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = chat.items.length === 0 && !chat.loading;
   useBuildUp(composerBox, empty);
-  const rail = (onNavigate?: () => void) => <HistoryRail activeId={id} spentUsd={chat.spentUsd} mode={mode} onNavigate={onNavigate} />;
+  const rail = (onNavigate?: () => void) => <HistoryRail activeId={id} mode={mode} onNavigate={onNavigate} />;
 
   return (
     <div className="flex h-dvh overflow-hidden">

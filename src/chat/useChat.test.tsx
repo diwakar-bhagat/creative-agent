@@ -93,6 +93,18 @@ describe("useChat", () => {
     expect(getChat("c1")?.activeResponseId).toBeUndefined();
   });
 
+  test("stores the chat's cost and what it made for the history rail", async () => {
+    upsertChat({ id: "c1", token: "t1", title: "x", updatedAt: 1 });
+    const image: ThreadItem = { kind: "image", id: "i", artifactId: "a_i", url: "/i.jpg", mimeType: "image/jpeg" };
+    mockFetch((u) => {
+      if (u.startsWith("/api/chats/c1?")) return jsonRes({ turns: [{ responseId: "r1", user: { kind: "user", id: "u", text: "hi", attachments: [] }, items: [image] }], spentUsd: 0.42 });
+      return jsonRes({}, 404);
+    });
+    renderHook(() => useChat("c1", { backoffMs: [0, 0, 0] }));
+    await waitFor(() => expect(getChat("c1")?.spentUsd).toBe(0.42));
+    expect(getChat("c1")?.summary).toBe("1 image");
+  });
+
   test("detached event triggers reattach", async () => {
     const f = mockFetch((u) => {
       if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
