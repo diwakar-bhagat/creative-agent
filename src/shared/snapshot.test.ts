@@ -66,6 +66,12 @@ describe("toThreadItems", () => {
   });
 });
 
+test("cost approval becomes the cost-cap line, never an Approve card", () => {
+  const items = toThreadItems(last(cost));
+  expect(items.some((i) => i.kind === "approval")).toBe(false);
+  expect(items.at(-1)).toMatchObject({ kind: "notice", tone: "info", text: COPY.costCap });
+});
+
 describe("isCostApproval", () => {
   test("isCostApproval true for cost-approval fixture, false for a plain approval", () => {
     const req = last(cost).output.find((o) => o.type === "fal.input_request") as AgentInputRequest;

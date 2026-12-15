@@ -1,0 +1,201 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, test } from "vitest";
+import { setAgentSource } from "./_lib/agent-source";
+import { createMockSource } from "./_lib/mock-source";
+import { POST as postSession } from "./session";
+import { POST as postChat } from "./chats/index";
+import { GET as getChat } from "./chats/[id]";
+import { POST as postMessage } from "./chats/[id]/messages";
+import { GET as getStream } from "./responses/[id]/stream";
+import { POST as postAnswer } from "./responses/[id]/answer";
+import { POST as postCancel } from "./responses/[id]/cancel";
+import { COPY, type StreamEvent } from "../src/shared/types";
+
+const B = "http://localhost";
+
+beforeEach(() => {
+  process.env.SESSION_SECRET = "test-secret-0123456789abcdef0123456789abcdef";
+  process.env.INVITE_CODES = "tram-42";
+  setAgentSource(createMockSource({ delayMs: 0 }));
+});
+
+function post(path: string, body: unknown, cookie?: string) {
+  return new Request(B + path, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+    body: JSON.stringify(body),
+  });
+}
+const get = (path: string, cookie?: string) => new Request(B + path, { headers: cookie ? { cookie } : {} });
+const cookieOf = (r: Response) => (r.headers.get("set-cookie") ?? "").split(";")[0];
+
+async function events(r: Response): Promise<StreamEvent[]> {
+  const text = await r.text();
+  return text
+    .split("\n\n")
+    .filter((b) => b.startsWith("data: "))
+    .map((b) => JSON.parse(b.slice(6)) as StreamEvent);
+}
+
+async function login() {
+  const r = await postSession(post("/api/session", { code: "tram-42" }));
+  return cookieOf(r);
+}
+async function newChat(cookie: string) {
+  const r = await postChat(post("/api/chats", { title: "t" }, cookie));
+  return (await r.json()) as { id: string; token: string };
+}
+async function send(cookie: string, chat: { id: string; token: string }, text: string) {
+  return postMessage(post(`/api/chats/${chat.id}/messages`, { token: chat.token, text, attachments: [] }, cookie));
+}
+
+describe("session", () => {
+  test("session with good code sets cookie", async () => {
+    const r = await postSession(post("/api/session", { code: " TRAM-42 " }));
+    expect(r.status).toBe(204);
+    expect(r.headers.get("set-cookie")).toMatch(/^ca_session=.+HttpOnly/);
+  });
+
+  test("session with bad code 401", async () => {
+    const r = await postSession(post("/api/session", { code: "nope" }));
+    expect(r.status).toBe(401);
+    expect(await r.json()).toEqual({ code: "bad-invite" });
+  });
+
+  test("re-entering the code keeps the day's run count", async () => {
+    let cookie = await login();
+    const chat = await newChat(cookie);
+    const r = await send(cookie, chat, "a cup");
+    await r.text();
+    cookie = cookieOf(r);
+    const again = await postSession(post("/api/session", { code: "tram-42" }, cookie));
+    const s = JSON.parse(Buffer.from(cookieOf(again).split("=")[1].split(".")[0], "base64url").toString());
+    expect(s.runs).toBe(1);
+  });
+});
+
+describe("chats", () => {
+  test("messages without session 401", async () => {
+    const r = await postMessage(post("/api/chats/conv_x/messages", { token: "t", text: "hi", attachments: [] }));
+    expect(r.status).toBe(401);
+  });
+
+  test("GET chat with foreign token → 404", async () => {
+    const a = await login();
+    const b = await login();
+    const chat = await newChat(a);
+    expect((await getChat(get(`/api/chats/${chat.id}?token=${chat.token}`, a))).status).toBe(200);
+    expect((await getChat(get(`/api/chats/${chat.id}?token=${chat.token}`, b))).status).toBe(404);
+    expect((await getChat(get(`/api/chats/${chat.id}?token=wrong`, a))).status).toBe(404);
+  });
+
+  test("messages streams snapshot events then ends at finished", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const r = await send(cookie, chat, "a ceramic cup");
+    expect(r.headers.get("content-type")).toMatch(/text\/event-stream/);
+    const ev = await events(r);
+    expect(ev.every((e) => e.type === "snapshot")).toBe(true);
+    const lastEv = ev.at(-1)!;
+    expect(lastEv).toMatchObject({ type: "snapshot", phase: "finished", status: "completed" });
+    const h = await (await getChat(get(`/api/chats/${chat.id}?token=${chat.token}`, cookieOf(r)))).json();
+    expect(h.turns).toHaveLength(1);
+    expect(h.turns[0].user).toMatchObject({ kind: "user", text: "a ceramic cup" });
+    expect(h.turns[0].items.some((i: { kind: string }) => i.kind === "image")).toBe(true);
+    expect(h.spentUsd).toBe(0);
+  });
+
+  test("auto-rejects cost approval and emits notice", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const ev = await events(await send(cookie, chat, "something expensive"));
+    const all = ev.flatMap((e) => (e.type === "snapshot" ? e.items : []));
+    expect(all.some((i) => i.kind === "approval")).toBe(false);
+    expect(all.some((i) => i.kind === "notice" && i.text === COPY.costCap)).toBe(true);
+    expect(ev.at(-1)).toMatchObject({ phase: "finished", status: "completed" });
+    expect((ev.at(-1) as Extract<StreamEvent, { type: "snapshot" }>).items.some((i) => i.kind === "video")).toBe(true);
+  });
+
+  test("sixth run in a day → 429 daily-limit", async () => {
+    let cookie = await login();
+    const chat = await newChat(cookie);
+    for (let i = 0; i < 5; i++) {
+      const r = await send(cookie, chat, "a cup");
+      expect(r.status).toBe(200);
+      await r.text();
+      cookie = cookieOf(r);
+    }
+    const r = await send(cookie, chat, "a cup");
+    expect(r.status).toBe(429);
+    expect(await r.json()).toEqual({ code: "daily-limit" });
+  });
+
+  test("second concurrent run → 409 busy", async () => {
+    let cookie = await login();
+    const chat = await newChat(cookie);
+    const first = await send(cookie, chat, "drop this video");
+    const ev = await events(first);
+    expect(ev.at(-1)).toMatchObject({ type: "detached" });
+    cookie = cookieOf(first);
+    const second = await send(cookie, chat, "a cup");
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({ code: "busy" });
+  });
+});
+
+describe("responses", () => {
+  test("stream route reattaches a dropped run", async () => {
+    let cookie = await login();
+    const chat = await newChat(cookie);
+    const first = await send(cookie, chat, "drop this video");
+    const ev = await events(first);
+    cookie = cookieOf(first);
+    const rid = (ev[0] as { responseId: string }).responseId;
+    const again = await events(await getStream(get(`/api/responses/${rid}/stream?chat=${chat.id}&token=${chat.token}`, cookie)));
+    expect(again.at(-1)).toMatchObject({ type: "snapshot", phase: "finished", status: "completed" });
+    // Finished: the next message is no longer busy.
+    const next = await send(cookie, chat, "a cup");
+    expect(next.status).toBe(200);
+  });
+
+  test("stream route refuses a response from another chat", async () => {
+    const cookie = await login();
+    const a = await newChat(cookie);
+    const b = await newChat(cookie);
+    const ev = await events(await send(cookie, a, "a cup"));
+    const rid = (ev[0] as { responseId: string }).responseId;
+    const r = await getStream(get(`/api/responses/${rid}/stream?chat=${b.id}&token=${b.token}`, cookie));
+    expect(r.status).toBe(404);
+  });
+
+  test("answer resumes a question", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const ev = await events(await send(cookie, chat, "which style?"));
+    expect(ev.at(-1)).toMatchObject({ phase: "waiting_for_input" });
+    const rid = (ev[0] as { responseId: string }).responseId;
+    const r = await postAnswer(
+      post(`/api/responses/${rid}/answer`, {
+        chat: chat.id,
+        token: chat.token,
+        inputRequestId: "ir_1",
+        answer: { kind: "answers", answers: [{ question_id: "q_1", selected_option_ids: ["o_clean"] }] },
+        idempotencyKey: "k1",
+      }, cookie),
+    );
+    expect(r.status).toBe(204);
+    const after = await events(await getStream(get(`/api/responses/${rid}/stream?chat=${chat.id}&token=${chat.token}`, cookie)));
+    expect(after.at(-1)).toMatchObject({ phase: "finished", status: "completed" });
+  });
+
+  test("cancel returns 204", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const ev = await events(await send(cookie, chat, "drop"));
+    const rid = (ev[0] as { responseId: string }).responseId;
+    const r = await postCancel(post(`/api/responses/${rid}/cancel`, { chat: chat.id, token: chat.token }, cookie));
+    expect(r.status).toBe(204);
+    const bad = await postCancel(post(`/api/responses/${rid}/cancel`, { chat: chat.id, token: "nope" }, cookie));
+    expect(bad.status).toBe(404);
+  });
+});

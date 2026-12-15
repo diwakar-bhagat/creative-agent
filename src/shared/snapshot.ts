@@ -128,6 +128,8 @@ function toInput(responseId: string, o: AgentInputRequest): ThreadItem {
   if (o.kind === "clarification") {
     return { kind: "question", id: o.id, responseId, inputRequestId: o.id, prompt: o.prompt, questions: o.questions, state };
   }
+  // Over-cap approvals are answered by the server; the person only sees why.
+  if (isCostApproval(o)) return { kind: "notice", id: `${o.id}:cap`, tone: "info", text: COPY.costCap };
   return { kind: "approval", id: o.id, responseId, inputRequestId: o.id, summary: o.prompt, state };
 }
 

@@ -140,7 +140,6 @@ export type ThreadItem =
 
 export type StreamEvent =
   | { type: "snapshot"; responseId: string; items: ThreadItem[]; phase: AgentPhase; status: AgentStatus }
-  | { type: "notice"; responseId: string; item: Extract<ThreadItem, { kind: "notice" }> }
   | { type: "detached"; responseId: string }
   | { type: "error"; code: string; message: string };
 
