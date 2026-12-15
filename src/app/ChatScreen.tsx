@@ -106,7 +106,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
             ref={composer}
             status={chat.status}
             glow={empty}
-            onSend={(t, a) => void chat.send(t, a)}
+            onSend={(t, a, mode) => void chat.send(t, a, { guided: mode === "guided" })}
             onStop={() => void chat.stop()}
             uploadContext={uploadContext}
           />

@@ -91,7 +91,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   const busy = useRef(false);
   const live = useRef<AbortController | null>(null);
   const responseId = useRef<string | undefined>(undefined);
-  const lastSend = useRef<{ text: string; attachments: AttachmentRef[] } | null>(null);
+  const lastSend = useRef<{ text: string; attachments: AttachmentRef[]; guided?: boolean } | null>(null);
   const creating = useRef<Promise<{ id: string; token: string }> | null>(null);
   /** A chat this hook created: when the URL changes to it, keep the live state and stream. */
   const createdHere = useRef<string | null>(null);
@@ -296,12 +296,12 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   }, [chatId]);
 
   const send = useCallback(
-    async (text: string, attachments: AttachmentRef[]) => {
+    async (text: string, attachments: AttachmentRef[], opts: { guided?: boolean } = {}) => {
       if (busy.current || (!text.trim() && attachments.length === 0)) return;
       busy.current = true;
       responseId.current = undefined; // the previous turn's run is not this one
       pendingStop.current = false;
-      lastSend.current = { text, attachments };
+      lastSend.current = { text, attachments, guided: opts.guided };
       const signal = begin();
       const key = `local-${Date.now()}`;
       dispatch({ type: "user", key, text, attachments });
@@ -313,7 +313,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
         const res = await fetch(`/api/chats/${c.id}/messages`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ token: c.token, text, attachments }),
+          body: JSON.stringify({ token: c.token, text, attachments, guided: opts.guided === true }),
           signal,
         });
         if (res.status === 401) return optsRef.current.onUnauthorized?.();
@@ -380,7 +380,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
       // the dropped send had started a run after all
     } else if (lastSend.current ?? lastTurn) {
       const again = lastSend.current ?? { text: lastTurn!.user.text, attachments: lastTurn!.user.attachments };
-      await send(again.text, again.attachments);
+      await send(again.text, again.attachments, { guided: "guided" in again ? again.guided : false });
     }
   }, [reattach, recover, send, state.notice, state.turns]);
 

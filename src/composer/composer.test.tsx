@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { expect, test, vi } from "vitest";
@@ -20,7 +20,7 @@ test("Enter sends, Shift+Enter adds newline", async () => {
   expect(box.value).toBe("line one\nline two");
   expect(onSend).not.toHaveBeenCalled();
   await userEvent.type(box, "{Enter}");
-  expect(onSend).toHaveBeenCalledWith("line one\nline two", []);
+  expect(onSend).toHaveBeenCalledWith("line one\nline two", [], "guided");
   expect(box.value).toBe("");
 });
 
@@ -62,7 +62,7 @@ test("an artifact added for the next message is sent with it", async () => {
   const { onSend, ref, box } = setup();
   act(() => ref.current!.addArtifact({ kind: "artifact", artifactId: "art_1", url: "/i.jpg", mimeType: "image/jpeg" }));
   await userEvent.type(box, "animate it{Enter}");
-  expect(onSend).toHaveBeenCalledWith("animate it", [{ kind: "artifact", artifactId: "art_1", url: "/i.jpg", mimeType: "image/jpeg" }]);
+  expect(onSend).toHaveBeenCalledWith("animate it", [{ kind: "artifact", artifactId: "art_1", url: "/i.jpg", mimeType: "image/jpeg" }], "guided");
 });
 
 test("a pasted media URL becomes a chip", async () => {
@@ -71,7 +71,7 @@ test("a pasted media URL becomes a chip", async () => {
   fireEvent.paste(box, { clipboardData: { files: [], getData: () => "https://example.com/cat.jpg" } });
   expect(screen.getByText("cat.jpg")).toBeInTheDocument();
   await userEvent.type(box, "make it blue{Enter}");
-  expect(onSend).toHaveBeenCalledWith("make it blue", [{ kind: "image", url: "https://example.com/cat.jpg", mimeType: "image/jpeg", name: "cat.jpg" }]);
+  expect(onSend).toHaveBeenCalledWith("make it blue", [{ kind: "image", url: "https://example.com/cat.jpg", mimeType: "image/jpeg", name: "cat.jpg" }], "guided");
 });
 
 test("starter prompt fills without sending", async () => {
@@ -89,4 +89,23 @@ test("starter prompt fills without sending", async () => {
   act(() => ref.current!.fill(STARTERS[0].text));
   expect(box.value).toBe(STARTERS[0].text);
   expect(onSend).not.toHaveBeenCalled();
+});
+
+test("Auto or Guided: Guided by default, kept across a remount, sent with the message", async () => {
+  localStorage.removeItem("ca_mode_v1");
+  const first = setup();
+  const group = screen.getByRole("radiogroup", { name: "Run mode" });
+  expect(group).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "Guided" })).toHaveAttribute("aria-checked", "true");
+  await userEvent.click(screen.getByRole("radio", { name: "Auto" }));
+  expect(screen.getByRole("radio", { name: "Auto" })).toHaveAttribute("aria-checked", "true");
+  await userEvent.type(first.box, "a cup{Enter}");
+  expect(first.onSend).toHaveBeenCalledWith("a cup", [], "auto");
+  cleanup();
+  setup();
+  expect(screen.getByRole("radio", { name: "Auto" })).toHaveAttribute("aria-checked", "true");
+  screen.getByRole("radio", { name: "Auto" }).focus();
+  await userEvent.keyboard("{ArrowRight}");
+  expect(screen.getByRole("radio", { name: "Guided" })).toHaveAttribute("aria-checked", "true");
+  localStorage.removeItem("ca_mode_v1");
 });

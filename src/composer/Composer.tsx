@@ -5,6 +5,23 @@ import { overLimit, uploadKind } from "../shared/limits";
 import { UploadError, uploadFile } from "../chat/upload";
 import type { ChatStatus } from "../chat/useChat";
 import { AttachmentChip, type Pending } from "./AttachmentChip";
+import { Segmented } from "../ui/Segmented";
+
+/** Auto runs at once; Guided stops at a shot card with the price before anything is made. */
+export type Mode = "auto" | "guided";
+const MODE_KEY = "ca_mode_v1";
+const MODES = [
+  { value: "auto" as const, label: "Auto" },
+  { value: "guided" as const, label: "Guided" },
+];
+
+function storedMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) === "auto" ? "auto" : "guided";
+  } catch {
+    return "guided";
+  }
+}
 
 export type ComposerHandle = {
   addArtifact(ref: AttachmentRef): void;
@@ -14,7 +31,7 @@ export type ComposerHandle = {
 
 type Props = {
   status: ChatStatus;
-  onSend: (text: string, attachments: AttachmentRef[]) => void;
+  onSend: (text: string, attachments: AttachmentRef[], mode: Mode) => void;
   onStop: () => void;
   /** Resolves the chat an upload belongs to, creating it on a new chat. */
   uploadContext: () => Promise<{ chat: string; token: string }>;
@@ -45,6 +62,15 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
   const [text, setText] = useState("");
   const [items, setItems] = useState<Entry[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [mode, setModeState] = useState<Mode>(storedMode);
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      // private mode: the choice lasts this page only
+    }
+  };
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -119,7 +145,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
 
   function send() {
     if (!canSend) return;
-    onSend(text.trim(), ready.map((x) => x.ref!));
+    onSend(text.trim(), ready.map((x) => x.ref!), mode);
     setText("");
     setItems([]);
   }
@@ -223,6 +249,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
             <path d="M7 2v10M2 7h10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
         </button>
+        <div className="flex items-center gap-2">
+        <Segmented label="Run mode" options={MODES} value={mode} onChange={setMode} />
         <button
           type={running ? "button" : "submit"}
           onClick={running ? onStop : undefined}
@@ -243,6 +271,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
             </span>
           </span>
         </button>
+        </div>
       </div>
     </form>
     </BorderBeam>

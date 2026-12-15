@@ -56,6 +56,23 @@ describe("chatReducer", () => {
 });
 
 describe("useChat", () => {
+  test("posts guided only when asked", async () => {
+    const f = mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages")) return sse([snap("r1", [text("a", "x")], "finished")]);
+      return jsonRes({}, 404);
+    });
+    const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0] }));
+    await act(async () => {
+      await result.current.send("a cup", [], { guided: true });
+    });
+    await act(async () => {
+      await result.current.send("a mug", []);
+    });
+    const bodies = calls(f, "/messages", "POST").map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+    expect(bodies.map((b) => b.guided)).toEqual([true, false]);
+  });
+
   test("send while running is ignored", async () => {
     const f = mockFetch((u) => {
       if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
