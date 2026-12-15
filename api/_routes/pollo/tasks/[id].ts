@@ -1,6 +1,6 @@
-import { requireSession, verifyTaskTicket } from "../../../_lib/auth";
-import { json, notFound, segments, upstreamError } from "../../../_lib/http";
-import { getPolloClient } from "../../../_lib/pollo";
+import { requireSession, verifyTaskTicket } from "../../../_lib/auth.js";
+import { json, notFound, segments, upstreamError } from "../../../_lib/http.js";
+import { getPolloClient } from "../../../_lib/pollo.js";
 
 /** A Pollo task's status, for the session that started it. */
 export async function GET(req: Request): Promise<Response> {

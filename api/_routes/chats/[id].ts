@@ -1,7 +1,7 @@
-import { toThreadItems } from "../../../src/shared/snapshot";
-import type { ThreadItem } from "../../../src/shared/types";
-import { getAgentSource } from "../../_lib/agent-source";
-import { authorizeChat, json, segments, upstreamError } from "../../_lib/http";
+import { toThreadItems } from "../../../src/shared/snapshot.js";
+import type { ThreadItem } from "../../../src/shared/types.js";
+import { getAgentSource } from "../../_lib/agent-source.js";
+import { authorizeChat, json, segments, upstreamError } from "../../_lib/http.js";
 
 export type ChatTurn = { responseId: string; user: Extract<ThreadItem, { kind: "user" }>; items: ThreadItem[] };
 

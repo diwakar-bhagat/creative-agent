@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { checkInvite, json, readSession, sessionCookie, today } from "../_lib/auth";
-import { body } from "../_lib/http";
+import { checkInvite, json, readSession, sessionCookie, today } from "../_lib/auth.js";
+import { body } from "../_lib/http.js";
 
 /** Exchange an invite code for a session cookie. Re-entering a code keeps the day's run count. */
 export async function POST(req: Request): Promise<Response> {

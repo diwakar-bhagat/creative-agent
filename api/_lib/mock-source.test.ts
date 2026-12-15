@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { createMockSource } from "./mock-source";
-import type { AgentSnapshot } from "../../src/shared/types";
+import { createMockSource } from "./mock-source.js";
+import type { AgentSnapshot } from "../../src/shared/types.js";
 
 async function collect(it: AsyncIterable<AgentSnapshot>): Promise<AgentSnapshot[]> {
   const out: AgentSnapshot[] = [];

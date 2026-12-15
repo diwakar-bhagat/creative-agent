@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createLivePollo, createMockPollo, getPolloClient, setPolloClient } from "./pollo";
+import { createLivePollo, createMockPollo, getPolloClient, setPolloClient } from "./pollo.js";
 
 const shot = { modelId: "nano-banana-2" as const, prompt: "a red chair", aspect: "16:9" };
 

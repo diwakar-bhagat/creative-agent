@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { modelsFor, priceShots, validShot, type PolloShot } from "./pollo-models";
+import { modelsFor, priceShots, validShot, type PolloShot } from "./pollo-models.js";
 
 const nano: PolloShot = { modelId: "nano-banana-2", prompt: "a red chair", aspect: "1:1" };
 const seedance: PolloShot = { modelId: "seedance-2-0-fast", prompt: "a red chair turning", aspect: "16:9" };

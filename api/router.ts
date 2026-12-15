@@ -3,17 +3,17 @@
  * /api/* request is rewritten here (vercel.json) and handed to its route in api/_routes,
  * which Vercel leaves alone because of the underscore. The dev server routes through here too.
  */
-import * as chat from "./_routes/chats/[id]";
-import * as messages from "./_routes/chats/[id]/messages";
-import * as chats from "./_routes/chats/index";
-import * as polloRuns from "./_routes/pollo/runs";
-import * as polloTask from "./_routes/pollo/tasks/[id]";
-import * as answer from "./_routes/responses/[id]/answer";
-import * as cancel from "./_routes/responses/[id]/cancel";
-import * as stream from "./_routes/responses/[id]/stream";
-import * as session from "./_routes/session";
-import * as uploads from "./_routes/uploads";
-import * as mockPut from "./_routes/uploads/mock-put";
+import * as chat from "./_routes/chats/[id].js";
+import * as messages from "./_routes/chats/[id]/messages.js";
+import * as chats from "./_routes/chats/index.js";
+import * as polloRuns from "./_routes/pollo/runs.js";
+import * as polloTask from "./_routes/pollo/tasks/[id].js";
+import * as answer from "./_routes/responses/[id]/answer.js";
+import * as cancel from "./_routes/responses/[id]/cancel.js";
+import * as stream from "./_routes/responses/[id]/stream.js";
+import * as session from "./_routes/session.js";
+import * as uploads from "./_routes/uploads.js";
+import * as mockPut from "./_routes/uploads/mock-put.js";
 
 type Handler = (req: Request) => Promise<Response>;
 type Route = Partial<Record<"GET" | "POST" | "PUT", Handler>>;

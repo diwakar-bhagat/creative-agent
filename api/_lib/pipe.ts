@@ -3,10 +3,10 @@
  * person's behalf: the run continues with a cheaper plan and they never see Approve.
  * A guided run's plan is the exception: it waits for the person, who sees its price.
  */
-import { isCostApproval, isShotApproval, pendingInputs, toThreadItems } from "../../src/shared/snapshot";
-import type { AgentSnapshot, StreamEvent } from "../../src/shared/types";
-import type { AgentSource } from "./agent-source";
-import { upstreamError } from "./http";
+import { isCostApproval, isShotApproval, pendingInputs, toThreadItems } from "../../src/shared/snapshot.js";
+import type { AgentSnapshot, StreamEvent } from "../../src/shared/types.js";
+import type { AgentSource } from "./agent-source.js";
+import { upstreamError } from "./http.js";
 
 export type PipeState = { responseId?: string; phase?: string };
 

@@ -10,7 +10,7 @@ import {
   takeRun,
   verifyChatToken,
   type Session,
-} from "./auth";
+} from "./auth.js";
 
 beforeEach(() => {
   process.env.SESSION_SECRET = "test-secret-0123456789abcdef0123456789abcdef";

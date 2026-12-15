@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import { GET, POST } from "../router";
+import { GET, POST } from "../router.js";
 
 const B = "http://localhost";
 beforeEach(() => {

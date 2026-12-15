@@ -10,7 +10,7 @@ import {
   type AgentSnapshot,
   type MediaItem,
   type ThreadItem,
-} from "./types";
+} from "./types.js";
 
 const CREDIT_CODES = /credit|balance|billing|payment|insufficient|quota/i;
 const COST_WORDS = /\$\s?\d|\bcost|\bprice|\bspend|\bcharge|\bbudget|\bcredit|\bUSD\b|\bcap\b/i;

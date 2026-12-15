@@ -1,7 +1,7 @@
-import { getAgentSource } from "../../../_lib/agent-source";
-import { authorizeChat, json, notFound, segments, upstreamError } from "../../../_lib/http";
-import { pipe, type PipeState } from "../../../_lib/pipe";
-import { sseResponse } from "../../../_lib/sse";
+import { getAgentSource } from "../../../_lib/agent-source.js";
+import { authorizeChat, json, notFound, segments, upstreamError } from "../../../_lib/http.js";
+import { pipe, type PipeState } from "../../../_lib/pipe.js";
+import { sseResponse } from "../../../_lib/sse.js";
 
 export const maxDuration = 300;
 

@@ -1,19 +1,19 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { setAgentSource, type AgentSource } from "../_lib/agent-source";
-import guidedFixture from "../../fixtures/runs/guided.json";
-import { createMockSource } from "../_lib/mock-source";
-import { POST as postSession } from "./session";
-import { POST as postChat } from "./chats/index";
-import { GET as getChat } from "./chats/[id]";
-import { POST as postMessage } from "./chats/[id]/messages";
-import { GET as getStream } from "./responses/[id]/stream";
-import { POST as postAnswer } from "./responses/[id]/answer";
-import { POST as postCancel } from "./responses/[id]/cancel";
-import { POST as postPolloRun } from "./pollo/runs";
-import { GET as getPolloTask } from "./pollo/tasks/[id]";
-import { createMockPollo, setPolloClient, type PolloClient } from "../_lib/pollo";
-import { COPY, type AgentSnapshot, type StreamEvent } from "../../src/shared/types";
+import { setAgentSource, type AgentSource } from "../_lib/agent-source.js";
+import guidedFixture from "../../fixtures/runs/guided.json" with { type: "json" };
+import { createMockSource } from "../_lib/mock-source.js";
+import { POST as postSession } from "./session.js";
+import { POST as postChat } from "./chats/index.js";
+import { GET as getChat } from "./chats/[id].js";
+import { POST as postMessage } from "./chats/[id]/messages.js";
+import { GET as getStream } from "./responses/[id]/stream.js";
+import { POST as postAnswer } from "./responses/[id]/answer.js";
+import { POST as postCancel } from "./responses/[id]/cancel.js";
+import { POST as postPolloRun } from "./pollo/runs.js";
+import { GET as getPolloTask } from "./pollo/tasks/[id].js";
+import { createMockPollo, setPolloClient, type PolloClient } from "../_lib/pollo.js";
+import { COPY, type AgentSnapshot, type StreamEvent } from "../../src/shared/types.js";
 
 const B = "http://localhost";
 

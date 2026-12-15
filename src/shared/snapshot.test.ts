@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { isCostApproval, isShotApproval, toThreadItems } from "./snapshot";
-import { COPY, type AgentInputRequest, type AgentSnapshot } from "./types";
-import image from "../../fixtures/runs/image.json";
-import video from "../../fixtures/runs/video.json";
-import question from "../../fixtures/runs/question.json";
-import cost from "../../fixtures/runs/cost-approval.json";
-import failed from "../../fixtures/runs/failed.json";
-import credit from "../../fixtures/runs/out-of-credit.json";
-import guided from "../../fixtures/runs/guided.json";
+import { isCostApproval, isShotApproval, toThreadItems } from "./snapshot.js";
+import { COPY, type AgentInputRequest, type AgentSnapshot } from "./types.js";
+import image from "../../fixtures/runs/image.json" with { type: "json" };
+import video from "../../fixtures/runs/video.json" with { type: "json" };
+import question from "../../fixtures/runs/question.json" with { type: "json" };
+import cost from "../../fixtures/runs/cost-approval.json" with { type: "json" };
+import failed from "../../fixtures/runs/failed.json" with { type: "json" };
+import credit from "../../fixtures/runs/out-of-credit.json" with { type: "json" };
+import guided from "../../fixtures/runs/guided.json" with { type: "json" };
 
 const last = (f: { snapshots: unknown[] }) => f.snapshots[f.snapshots.length - 1] as AgentSnapshot;
 

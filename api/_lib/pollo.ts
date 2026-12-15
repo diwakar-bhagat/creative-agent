@@ -3,7 +3,7 @@
  * Server only: reads POLLO_API_KEY. Mock when FAL_MODE=mock, so local runs spend nothing.
  */
 import { randomUUID } from "node:crypto";
-import { POLLO_MODELS, type PolloShot } from "../../src/shared/pollo-models";
+import { POLLO_MODELS, type PolloShot } from "../../src/shared/pollo-models.js";
 
 export type PolloTask = {
   status: "processing" | "succeed" | "failed";

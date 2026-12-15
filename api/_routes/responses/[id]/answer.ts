@@ -1,7 +1,7 @@
-import { isCostApproval, isShotApproval } from "../../../../src/shared/snapshot";
-import type { AgentAnswer, AgentInputRequest } from "../../../../src/shared/types";
-import { getAgentSource, SAFETY_CAP_USD } from "../../../_lib/agent-source";
-import { authorizeChat, body, json, notFound, segments, upstreamError } from "../../../_lib/http";
+import { isCostApproval, isShotApproval } from "../../../../src/shared/snapshot.js";
+import type { AgentAnswer, AgentInputRequest } from "../../../../src/shared/types.js";
+import { getAgentSource, SAFETY_CAP_USD } from "../../../_lib/agent-source.js";
+import { authorizeChat, body, json, notFound, segments, upstreamError } from "../../../_lib/http.js";
 
 /** Answer a question or approval. The browser makes one idempotency key per answer and reuses it on retry. */
 export async function POST(req: Request): Promise<Response> {

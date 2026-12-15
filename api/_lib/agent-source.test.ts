@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, test } from "vitest";
-import { getAgentSource, setAgentSource } from "./agent-source";
+import { getAgentSource, setAgentSource } from "./agent-source.js";
 
 afterEach(() => {
   delete process.env.VERCEL_ENV;

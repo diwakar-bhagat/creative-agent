@@ -1,7 +1,8 @@
 /** The real fal Agent, via @fal-ai/client. Server only: reads FAL_KEY. */
 import { createFalClient, type AgentClient, type AgentInputContent, type AgentResponseView } from "@fal-ai/client";
-import type { AgentSnapshot, AttachmentRef } from "../../src/shared/types";
-import { SAFETY_CAP_USD, type AgentSource, type UserTurn } from "./agent-source";
+import type { AgentSnapshot, AttachmentRef } from "../../src/shared/types.js";
+import type { AgentSource, UserTurn } from "./agent-source.js";
+import { SAFETY_CAP_USD } from "./cap.js";
 
 /** Keep only what the browser and the mapper read. */
 export function trim(r: AgentResponseView): AgentSnapshot {

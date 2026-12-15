@@ -1,5 +1,5 @@
-import { getAgentSource } from "../../../_lib/agent-source";
-import { authorizeChat, body, json, notFound, segments, upstreamError } from "../../../_lib/http";
+import { getAgentSource } from "../../../_lib/agent-source.js";
+import { authorizeChat, body, json, notFound, segments, upstreamError } from "../../../_lib/http.js";
 
 /** Stop a running response on fal's side (closing the stream alone does not). */
 export async function POST(req: Request): Promise<Response> {

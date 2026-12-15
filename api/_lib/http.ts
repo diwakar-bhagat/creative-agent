@@ -1,5 +1,5 @@
 /** Small helpers shared by the route files. */
-import { json, readSession, requireSession, verifyChatToken, type Session } from "./auth";
+import { json, readSession, requireSession, verifyChatToken, type Session } from "./auth.js";
 
 export { json };
 

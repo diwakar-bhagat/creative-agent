@@ -2,16 +2,16 @@
  * Replays fixtures/runs/*.json with delays, behind the AgentSource interface.
  * Development and tests only: state lives in this process's memory.
  */
-import type { AgentSnapshot } from "../../src/shared/types";
-import type { AgentSource, UserTurn } from "./agent-source";
-import image from "../../fixtures/runs/image.json";
-import video from "../../fixtures/runs/video.json";
-import question from "../../fixtures/runs/question.json";
-import cost from "../../fixtures/runs/cost-approval.json";
-import failed from "../../fixtures/runs/failed.json";
-import credit from "../../fixtures/runs/out-of-credit.json";
-import dropped from "../../fixtures/runs/dropped.json";
-import guided from "../../fixtures/runs/guided.json";
+import type { AgentSnapshot } from "../../src/shared/types.js";
+import type { AgentSource, UserTurn } from "./agent-source.js";
+import image from "../../fixtures/runs/image.json" with { type: "json" };
+import video from "../../fixtures/runs/video.json" with { type: "json" };
+import question from "../../fixtures/runs/question.json" with { type: "json" };
+import cost from "../../fixtures/runs/cost-approval.json" with { type: "json" };
+import failed from "../../fixtures/runs/failed.json" with { type: "json" };
+import credit from "../../fixtures/runs/out-of-credit.json" with { type: "json" };
+import dropped from "../../fixtures/runs/dropped.json" with { type: "json" };
+import guided from "../../fixtures/runs/guided.json" with { type: "json" };
 
 type Fixture = {
   delayMs: number;

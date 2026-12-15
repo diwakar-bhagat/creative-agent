@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
-import guided from "../../fixtures/runs/guided.json";
-import type { AgentSnapshot } from "../../src/shared/types";
-import type { AgentSource } from "./agent-source";
-import { pipe } from "./pipe";
+import guided from "../../fixtures/runs/guided.json" with { type: "json" };
+import type { AgentSnapshot } from "../../src/shared/types.js";
+import type { AgentSource } from "./agent-source.js";
+import { pipe } from "./pipe.js";
 
 /** fal's guided plan, its approval worded with a price: the words the auto-reject looks for. */
 function costShot(): AgentSnapshot {

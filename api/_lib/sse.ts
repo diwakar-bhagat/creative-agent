@@ -3,7 +3,7 @@
  * connection open, and detaches before the function's time limit: the browser then
  * re-attaches by response id, and the run itself keeps going on fal's side.
  */
-import type { StreamEvent } from "../../src/shared/types";
+import type { StreamEvent } from "../../src/shared/types.js";
 
 export type SseOptions = {
   pingMs?: number;

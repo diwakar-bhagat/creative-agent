@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { beforeEach, expect, test } from "vitest";
-import { chatToken, sessionCookie } from "../_lib/auth";
-import { POST } from "./uploads";
-import { GET as getPut, PUT } from "./uploads/mock-put";
+import { chatToken, sessionCookie } from "../_lib/auth.js";
+import { POST } from "./uploads.js";
+import { GET as getPut, PUT } from "./uploads/mock-put.js";
 
 process.env.SESSION_SECRET = "test-secret-0123456789abcdef0123456789abcdef";
 beforeEach(() => {

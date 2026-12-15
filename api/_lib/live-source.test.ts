@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { createLiveSource, trim } from "./live-source";
+import { createLiveSource, trim } from "./live-source.js";
 
 function fakeClient(cost: Record<string, unknown>) {
   const update = vi.fn(async () => ({}));

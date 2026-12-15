@@ -2,9 +2,9 @@
  * One interface over fal's Agent: `live` calls @fal-ai/client, `mock` replays fixtures.
  * Picked by FAL_MODE (live by default). Only files under api/ read FAL_KEY.
  */
-import type { AgentAnswer, AgentSnapshot, AttachmentRef } from "../../src/shared/types";
-import { createMockSource } from "./mock-source";
-import { createLiveSource } from "./live-source";
+import type { AgentAnswer, AgentSnapshot, AttachmentRef } from "../../src/shared/types.js";
+import { createMockSource } from "./mock-source.js";
+import { createLiveSource } from "./live-source.js";
 
 export type AnswerBody = { input_request_id: string; answer: AgentAnswer };
 
@@ -29,7 +29,8 @@ export interface AgentSource {
   }>;
 }
 
-export const SAFETY_CAP_USD = 0.25;
+// In its own module: live-source needs it while this module is still loading live-source.
+export { SAFETY_CAP_USD } from "./cap.js";
 
 const g = globalThis as { __agentSource?: AgentSource };
 
