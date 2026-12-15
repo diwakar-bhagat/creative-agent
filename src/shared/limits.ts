@@ -2,6 +2,7 @@
 export const LIMIT_MB = { image: 20, video: 100 } as const;
 
 export function uploadKind(contentType: string): "image" | "video" | null {
+  if (contentType.startsWith("image/svg")) return null; // SVG can carry script
   if (contentType.startsWith("image/")) return "image";
   if (contentType.startsWith("video/")) return "video";
   return null;

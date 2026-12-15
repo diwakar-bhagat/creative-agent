@@ -13,7 +13,7 @@ import {
 } from "./types";
 
 const CREDIT_CODES = /credit|balance|billing|payment|insufficient|quota/i;
-const COST_WORDS = /\$\s?\d|\bcost|\bprice|\bspend|\bcharge|\bbudget|\bUSD\b/i;
+const COST_WORDS = /\$\s?\d|\bcost|\bprice|\bspend|\bcharge|\bbudget|\bcredit|\bUSD\b|\bcap\b/i;
 
 export function toThreadItems(s: AgentSnapshot): ThreadItem[] {
   const items: ThreadItem[] = [];

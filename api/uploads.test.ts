@@ -7,6 +7,7 @@ import { GET as getPut, PUT } from "./uploads/mock-put";
 process.env.SESSION_SECRET = "test-secret-0123456789abcdef0123456789abcdef";
 beforeEach(() => {
   process.env.FAL_MODE = "mock";
+  delete process.env.VERCEL_ENV;
 });
 
 const cookie = sessionCookie({ ownerId: "o1", day: "2026-12-15", runs: 0 }).split(";")[0];
@@ -31,8 +32,31 @@ test("mock upload round-trips the bytes", async () => {
   const r = await POST(req({ ...base, fileName: "a.png", contentType: "image/png", size: 3 }));
   const { uploadUrl, fileUrl } = await r.json();
   expect(uploadUrl).toMatch(/^\/api\/uploads\/mock-put\?id=/);
-  await PUT(new Request(`http://x${uploadUrl}`, { method: "PUT", headers: { "content-type": "image/png" }, body: new Uint8Array([1, 2, 3]) }));
+  await PUT(new Request(`http://x${uploadUrl}`, { method: "PUT", headers: { cookie, "content-type": "image/png" }, body: new Uint8Array([1, 2, 3]) }));
   const got = await getPut(new Request(`http://x${fileUrl}`));
   expect(got.headers.get("content-type")).toBe("image/png");
   expect(new Uint8Array(await got.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+});
+
+const put = (type: string, body: Uint8Array<ArrayBuffer>, withCookie = true) =>
+  PUT(new Request("http://x/api/uploads/mock-put?id=u1", { method: "PUT", headers: { ...(withCookie ? { cookie } : {}), "content-type": type }, body }));
+
+test("mock store needs a session, takes only image and video, and caps the size", async () => {
+  expect((await put("image/png", new Uint8Array([1]), false)).status).toBe(401);
+  expect((await put("text/html", new TextEncoder().encode("<script>alert(1)</script>"))).status).toBe(415);
+  expect((await put("image/svg+xml", new TextEncoder().encode("<svg/>"))).status).toBe(415);
+  expect((await put("image/png", new Uint8Array(21 * 1024 * 1024))).status).toBe(413);
+});
+
+test("mock store serves files as downloads that browsers won't sniff", async () => {
+  await put("image/png", new Uint8Array([1, 2]));
+  const got = await getPut(new Request("http://x/api/uploads/mock-put?id=u1"));
+  expect(got.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(got.headers.get("content-disposition")).toBe("attachment");
+});
+
+test("mock store is off on a deployment", async () => {
+  process.env.VERCEL_ENV = "production";
+  expect((await put("image/png", new Uint8Array([1]))).status).toBe(404);
+  expect((await getPut(new Request("http://x/api/uploads/mock-put?id=u1"))).status).toBe(404);
 });

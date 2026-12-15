@@ -50,11 +50,16 @@ export function fromInput(input: string | { role: "user"; content: AgentInputCon
 
 const MAX_TURNS = 30;
 
-export function createLiveSource(): AgentSource {
-  let agent: AgentClient | null = null;
+/** What the account's cost preferences must be. With every confirm flag off, fal only asks for
+ * approval when a run would pass safetyCapUsd, so every cost approval it sends is over our cap. */
+const COST_PREFS = { safetyCapUsd: SAFETY_CAP_USD, confirmImage: false, confirmVideo: false, confirmAudio: false, confirm3d: false };
+
+export function createLiveSource(injected?: AgentClient): AgentSource {
+  let agent: AgentClient | null = injected ?? null;
   let capChecked: Promise<void> | null = null;
 
   function client(): AgentClient {
+    if (agent) return agent;
     const key = process.env.FAL_KEY;
     if (!key) throw new Error("FAL_KEY is not set");
     agent ??= createFalClient({ credentials: key }).agent;
@@ -65,8 +70,9 @@ export function createLiveSource(): AgentSource {
   function ensureCap(): Promise<void> {
     capChecked ??= (async () => {
       const prefs = await client().preferences.retrieve();
-      if (prefs.cost.safetyCapUsd !== SAFETY_CAP_USD) {
-        await client().preferences.update("cost", { safetyCapUsd: SAFETY_CAP_USD });
+      const cost = prefs.cost as unknown as Record<string, unknown>;
+      if (Object.entries(COST_PREFS).some(([k, v]) => cost[k] !== v)) {
+        await client().preferences.update("cost", COST_PREFS);
       }
     })().catch((e) => {
       capChecked = null;

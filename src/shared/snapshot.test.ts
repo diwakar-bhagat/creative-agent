@@ -81,3 +81,8 @@ describe("isCostApproval", () => {
     expect(isCostApproval(question.snapshots[1].output[0] as AgentInputRequest)).toBe(false);
   });
 });
+
+test("cost approvals in credits are caught too", () => {
+  expect(isCostApproval({ kind: "approval", id: "i", prompt: "This will use ~3 credits. Continue?" } as never)).toBe(true);
+  expect(isCostApproval({ kind: "approval", id: "i", prompt: "Publish the plan?" } as never)).toBe(false);
+});

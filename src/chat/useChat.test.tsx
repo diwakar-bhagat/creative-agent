@@ -210,3 +210,97 @@ test("flattenTurns keeps ids unique when two runs reuse operation ids", () => {
   expect(new Set(layoutIds).size).toBe(2);
   expect(flat.find((i) => i.kind === "image")).toMatchObject({ artifactId: "art_1" });
 });
+
+describe("review fixes", () => {
+  test("a send that drops before its first snapshot re-attaches to the run fal started, never re-POSTs", async () => {
+    const f = mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages")) throw new TypeError("network");
+      if (u.startsWith("/api/chats/c1?")) return jsonRes({ turns: [], activeResponseId: "r9", spentUsd: 0 });
+      if (u.startsWith("/api/responses/r9/stream")) return sse([snap("r9", [text("z", "done")], "finished")]);
+      return jsonRes({}, 404);
+    });
+    const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0] }));
+    await act(async () => {
+      await result.current.send("a cup", []);
+    });
+    await waitFor(() => expect(result.current.items.some((i) => i.id.endsWith(":z"))).toBe(true));
+    expect(calls(f, "/messages", "POST")).toHaveLength(1);
+    expect(result.current.items.some((i) => i.kind === "notice")).toBe(false);
+  });
+
+  test("retry after a pre-snapshot drop re-attaches if fal shows the run, instead of sending again", async () => {
+    let active: string | undefined;
+    const f = mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages")) throw new TypeError("network");
+      if (u.startsWith("/api/chats/c1?")) return jsonRes({ turns: [], activeResponseId: active, spentUsd: 0 });
+      if (u.startsWith("/api/responses/r9/stream")) return sse([snap("r9", [text("z", "done")], "finished")]);
+      return jsonRes({}, 404);
+    });
+    const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0] }));
+    await act(async () => {
+      await result.current.send("a cup", []);
+    });
+    await waitFor(() => expect(result.current.items.some((i) => i.kind === "notice")).toBe(true));
+    active = "r9"; // fal had it after all
+    await act(async () => {
+      await result.current.retry();
+    });
+    await waitFor(() => expect(result.current.items.some((i) => i.id.endsWith(":z"))).toBe(true));
+    expect(calls(f, "/messages", "POST")).toHaveLength(1);
+  });
+
+  test("a failed second send does not re-attach to the first, finished run", async () => {
+    let n = 0;
+    const f = mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages")) {
+        if (n++ === 0) return sse([snap("r1", [text("a", "one")], "finished")]);
+        throw new TypeError("network");
+      }
+      if (u.startsWith("/api/chats/c1?")) return jsonRes({ turns: [], spentUsd: 0 });
+      if (u.startsWith("/api/responses/r1/stream")) return sse([snap("r1", [text("a", "one")], "finished")]);
+      return jsonRes({}, 404);
+    });
+    const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0] }));
+    await act(async () => {
+      await result.current.send("one", []);
+    });
+    await act(async () => {
+      await result.current.send("two", []);
+    });
+    expect(calls(f, "/api/responses/r1/stream")).toHaveLength(0);
+    await waitFor(() => expect(result.current.items.at(-1)?.kind).toBe("notice"));
+  });
+
+  test("Stop before the first snapshot cancels the new run once its id arrives, not the old one", async () => {
+    let push!: (e: StreamEvent) => void;
+    const enc = new TextEncoder();
+    let n = 0;
+    const f = mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages")) {
+        if (n++ === 0) return sse([snap("r1", [text("a", "one")], "finished")]);
+        return new Response(new ReadableStream<Uint8Array>({ start: (c) => void (push = (e) => c.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`))) }));
+      }
+      if (u.includes("/cancel")) return new Response(null, { status: 204 });
+      return jsonRes({}, 404);
+    });
+    const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0] }));
+    await act(async () => {
+      await result.current.send("one", []);
+    });
+    await act(async () => {
+      void result.current.send("two", []);
+    });
+    await act(async () => {
+      await result.current.stop();
+    });
+    expect(calls(f, "/api/responses/r1/cancel")).toHaveLength(0);
+    await act(async () => {
+      push(snap("r2", [text("b", "two")]));
+    });
+    await waitFor(() => expect(calls(f, "/api/responses/r2/cancel")).toHaveLength(1));
+  });
+});

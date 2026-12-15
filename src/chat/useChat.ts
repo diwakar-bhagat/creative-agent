@@ -90,6 +90,8 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   const creating = useRef<Promise<{ id: string; token: string }> | null>(null);
   /** A chat this hook created: when the URL changes to it, keep the live state and stream. */
   const createdHere = useRef<string | null>(null);
+  /** Stop was pressed before the new run had an id: cancel it as soon as one arrives. */
+  const pendingStop = useRef(false);
 
   /** The open chat, created on first need (a send or an upload). Parallel callers share one request. */
   const ensure = useCallback((title: string): Promise<{ id: string; token: string }> => {
@@ -117,6 +119,16 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
     return creating.current;
   }, []);
 
+  async function cancel(rid: string) {
+    const c = chat.current;
+    if (!c) return;
+    await fetch(`/api/responses/${rid}/cancel`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat: c.id, token: c.token }),
+    }).catch(() => {});
+  }
+
   const backoff = () => optsRef.current.backoffMs ?? [1000, 2000, 4000];
 
   /** Reads one SSE response. Returns how the stream ended. */
@@ -129,6 +141,10 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
           if (responseId.current !== e.responseId) {
             responseId.current = e.responseId;
             if (chat.current) patchChat(chat.current.id, { activeResponseId: e.responseId, updatedAt: Date.now() });
+            if (pendingStop.current) {
+              pendingStop.current = false;
+              void cancel(e.responseId);
+            }
           }
           r.end = e.phase === "finished" ? "finished" : e.phase === "waiting_for_input" ? "waiting" : "detached";
         } else if (e.type === "detached") {
@@ -180,6 +196,32 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
       }
     },
     [follow],
+  );
+
+  /**
+   * A send dropped before any snapshot: fal may have started the run anyway. Ask the server,
+   * and re-attach if so. Returns false when there is no run to follow (then a resend is safe).
+   */
+  const recover = useCallback(
+    async (signal: AbortSignal): Promise<boolean> => {
+      const c = chat.current;
+      if (!c || signal.aborted) return false;
+      try {
+        const res = await fetch(`/api/chats/${c.id}?token=${encodeURIComponent(c.token)}`, { signal });
+        if (!res.ok) return false;
+        const data = (await res.json()) as { activeResponseId?: string };
+        const rid = data.activeResponseId;
+        if (!rid) return false;
+        responseId.current = rid;
+        patchChat(c.id, { activeResponseId: rid, updatedAt: Date.now() });
+        dispatch({ type: "status", status: "running" });
+        await reattach(rid, signal);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [reattach],
   );
 
   const begin = () => {
@@ -237,6 +279,8 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
     async (text: string, attachments: AttachmentRef[]) => {
       if (busy.current || (!text.trim() && attachments.length === 0)) return;
       busy.current = true;
+      responseId.current = undefined; // the previous turn's run is not this one
+      pendingStop.current = false;
       lastSend.current = { text, attachments };
       const signal = begin();
       const key = `local-${Date.now()}`;
@@ -260,6 +304,8 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
         if (signal.aborted) return;
         if (responseId.current && e instanceof TypeError) {
           await reattach(responseId.current, signal);
+        } else if (e instanceof TypeError && (await recover(signal))) {
+          // fal had started the run; we are following it now
         } else {
           const code = e instanceof CodeError ? e.code : "network";
           if (code === "no-session") return;
@@ -269,7 +315,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
         busy.current = false;
       }
     },
-    [ensure, follow, reattach],
+    [ensure, follow, reattach, recover],
   );
 
   const ensureChat = useCallback(async () => {
@@ -297,14 +343,9 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   );
 
   const stop = useCallback(async () => {
-    const c = chat.current;
     const rid = responseId.current;
-    if (!c || !rid) return;
-    await fetch(`/api/responses/${rid}/cancel`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat: c.id, token: c.token }),
-    }).catch(() => {});
+    if (rid) await cancel(rid);
+    else pendingStop.current = true;
   }, []);
 
   /** For a dropped connection: re-attach. For a failed run: send the last message again. */
@@ -315,11 +356,13 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
     if (rid && !failed && state.notice) {
       dispatch({ type: "status", status: "running" });
       await reattach(rid, begin());
+    } else if (!rid && !failed && (await recover(begin()))) {
+      // the dropped send had started a run after all
     } else if (lastSend.current ?? lastTurn) {
       const again = lastSend.current ?? { text: lastTurn!.user.text, attachments: lastTurn!.user.attachments };
       await send(again.text, again.attachments);
     }
-  }, [reattach, send, state.notice, state.turns]);
+  }, [reattach, recover, send, state.notice, state.turns]);
 
   const startNew = useCallback(() => {
     live.current?.abort();

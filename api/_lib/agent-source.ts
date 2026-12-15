@@ -33,6 +33,10 @@ export const SAFETY_CAP_USD = 0.25;
 const g = globalThis as { __agentSource?: AgentSource };
 
 export function getAgentSource(): AgentSource {
+  if (!g.__agentSource && process.env.FAL_MODE === "mock" && process.env.VERCEL_ENV) {
+    // Each Vercel function has its own memory, so replayed runs can't be found again.
+    throw new Error("FAL_MODE=mock is local only; deploy with FAL_MODE=live");
+  }
   if (!g.__agentSource) g.__agentSource = process.env.FAL_MODE === "mock" ? createMockSource() : createLiveSource();
   return g.__agentSource;
 }

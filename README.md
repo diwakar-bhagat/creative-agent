@@ -54,7 +54,7 @@ Vercel login is needed locally. `npm run dev:vercel` runs `vercel dev` instead.
 | --- | --- |
 | `FAL_KEY` | fal API key with the **AGENT** preset. Read only on the server, under `api/`. |
 | `FAL_MODE` | `live` (default) or `mock`. |
-| `INVITE_CODES` | Comma-separated codes that open the app, e.g. `tram-42,linen-7`. |
+| `INVITE_CODES` | Comma-separated codes that open the app. Use long random ones (`openssl rand -hex 8`): nothing limits how often a code can be guessed. |
 | `SESSION_SECRET` | At least 32 random characters, used to sign the session cookie. `openssl rand -hex 32` makes one. |
 
 ### Mock mode
@@ -76,13 +76,18 @@ few words in the prompt pick the run:
 The rail says "Mock mode: replays recorded runs" so nobody mistakes it for the real thing.
 The media are placeholder gradients.
 
+Mock mode is **local only**. On Vercel each function has its own memory, so a replayed run
+can't be found again; the server refuses `FAL_MODE=mock` when `VERCEL_ENV` is set. Deploy with
+`FAL_MODE=live`, and use `/demo` for a no-credit preview.
+
 ## Limits
 
 - **Cost cap:** `safetyCapUsd` is set to $0.25 on the fal account. If the agent asks to approve a
   run that costs more, the server rejects it and the thread says "That would cost over $0.25,
   the demo limit. Asking for a cheaper version."
-- **Per session:** one running response at a time, and 5 runs a day. A session is a signed,
-  HttpOnly cookie made when an invite code is entered.
+- **Per browser, not per code:** one running response at a time, and 5 runs a day. The count
+  lives in a signed, HttpOnly session cookie made when an invite code is entered, so it is per
+  browser. The spec asked for 5 a day per code; that needs a store (see Known gaps).
 - **Uploads:** images up to 20 MB, videos up to 100 MB. Files go straight from the browser to
   fal storage with a signed upload URL, never through a function.
 - **Messages:** 4,000 characters and 4 attachments.
@@ -104,6 +109,9 @@ The media are placeholder gradients.
 - **The rate guard is cookie-based.** Clearing cookies and entering the code again gives a fresh
   5 runs. Paired with the $0.25 cap per run and private invite codes, the worst case stays small;
   real per-user limits need login.
+- **Live uploads are untested.** The browser uploads straight to fal storage with a signed URL.
+  If fal's storage refuses the browser's origin (CORS), uploads will fail until a small proxy
+  route is added.
 - **Runs are counted, not generations.** The cookie is written before streaming starts, so a run
   that makes three images counts once.
 - **The current fal key lacks the AGENT preset.** `npm run check-key` returns 403 "This API key
