@@ -11,6 +11,7 @@ import { getChat } from "./history";
 export type PolloRun = {
   taskId: string;
   ticket: string;
+  /** shotKey(shot): the shot's item id changes after a reload, its response and approval don't. */
   shotId: string;
   modelId: PolloModelId;
   prompt: string;
@@ -91,9 +92,12 @@ function toItems(r: PolloRun): ThreadItem[] {
   return [{ kind: "notice", id: `pollo:${r.taskId}`, tone: "error", text: r.error ?? COPY.failed }];
 }
 
+type Shot = Extract<ThreadItem, { kind: "shot" }>;
+const shotKey = (s: Pick<Shot, "responseId" | "inputRequestId">) => `${s.responseId}:${s.inputRequestId}`;
+
 /** Each shot's Pollo results go right after its card. */
-export function withPollo(items: ThreadItem[], extra: (shotId: string) => ThreadItem[]): ThreadItem[] {
-  return items.flatMap((i) => (i.kind === "shot" ? [i, ...extra(i.id)] : [i]));
+export function withPollo(items: ThreadItem[], extra: (shot: Shot) => ThreadItem[]): ThreadItem[] {
+  return items.flatMap((i) => (i.kind === "shot" ? [i, ...extra(i)] : [i]));
 }
 
 export function usePolloRuns(chatId: string | undefined) {
@@ -154,7 +158,7 @@ export function usePolloRuns(chatId: string | undefined) {
   }, [chatId, processing, update]);
 
   const start = useCallback(
-    async (shot: Extract<ThreadItem, { kind: "shot" }>, shots: PolloShot[]) => {
+    async (shot: Shot, shots: PolloShot[]) => {
       const meta = chatId ? getChat(chatId) : undefined;
       if (!chatId || !meta) throw new PolloError("no-chat");
       const res = await fetch("/api/pollo/runs", {
@@ -168,14 +172,15 @@ export function usePolloRuns(chatId: string | undefined) {
       };
       if (!res.ok || !Array.isArray(b.tasks)) throw new PolloError(b.code ?? "upstream");
       const startedAt = Date.now();
+      const shotId = shotKey(shot);
       const added: PolloRun[] = b.tasks.map((t) => {
         const s = shots[t.index];
         return t.taskId && t.ticket
-          ? { taskId: t.taskId, ticket: t.ticket, shotId: shot.id, modelId: s.modelId, prompt: s.prompt, startedAt, status: "processing" }
+          ? { taskId: t.taskId, ticket: t.ticket, shotId, modelId: s.modelId, prompt: s.prompt, startedAt, status: "processing" }
           : {
               taskId: `failed-${startedAt}-${t.index}`,
               ticket: "",
-              shotId: shot.id,
+              shotId,
               modelId: s.modelId,
               prompt: s.prompt,
               startedAt,
@@ -195,8 +200,8 @@ export function usePolloRuns(chatId: string | undefined) {
     return m;
   }, [runs]);
 
-  const items = useCallback((shotId: string) => byShot.get(shotId) ?? [], [byShot]);
-  const has = useCallback((shotId: string) => byShot.has(shotId), [byShot]);
+  const items = useCallback((shot: Shot) => byShot.get(shotKey(shot)) ?? [], [byShot]);
+  const has = useCallback((shot: Shot) => byShot.has(shotKey(shot)), [byShot]);
   const spentUsd = useMemo(() => runs.reduce((sum, r) => sum + (r.status === "succeed" ? (r.costUsd ?? 0) : 0), 0), [runs]);
   const media = useMemo(() => [...byShot.values()].flat().filter((i) => i.kind === "image" || i.kind === "video"), [byShot]);
 

@@ -60,15 +60,15 @@ describe("usePolloRuns", () => {
     });
     const body = JSON.parse(String((f.mock.calls[0][1] as RequestInit).body));
     expect(body).toEqual({ chatId: "c1", token: "tok", shots });
-    expect(result.current.items("blk_plan").map((i) => i.kind)).toEqual(["operation", "operation"]);
+    expect(result.current.items(shot).map((i) => i.kind)).toEqual(["operation", "operation"]);
     expect(result.current.live).toBe(true);
-    await waitFor(() => expect(result.current.items("blk_plan").map((i) => i.kind)).toEqual(["image", "video"]), { timeout: POLL_MS * 3 + 2000 });
-    const [img, vid] = result.current.items("blk_plan") as Extract<ThreadItem, { kind: "image" | "video" }>[];
+    await waitFor(() => expect(result.current.items(shot).map((i) => i.kind)).toEqual(["image", "video"]), { timeout: POLL_MS * 3 + 2000 });
+    const [img, vid] = result.current.items(shot) as Extract<ThreadItem, { kind: "image" | "video" }>[];
     expect(img).toMatchObject({ url: "/i.jpg", label: "Pollo · Nano Banana 2", source: "pollo", layoutId: "pollo-op:t1" });
     expect(vid).toMatchObject({ url: "/v.mp4", label: "Pollo · Seedance 2.0 Fast" });
     expect(result.current.spentUsd).toBeCloseTo(0.2902, 4);
-    expect(result.current.has("blk_plan")).toBe(true);
-    expect(result.current.has("other")).toBe(false);
+    expect(result.current.has(shot)).toBe(true);
+    expect(result.current.has({ ...shot, inputRequestId: "other" })).toBe(false);
   }, 15000);
 
   test("a reload picks up where it was and keeps polling", async () => {
@@ -79,9 +79,9 @@ describe("usePolloRuns", () => {
     });
     first.unmount();
     const again = renderHook(() => usePolloRuns("c1"));
-    expect(again.result.current.items("blk_plan")).toHaveLength(2);
+    expect(again.result.current.items(shot)).toHaveLength(2);
     expect(again.result.current.live).toBe(false);
-    await waitFor(() => expect(again.result.current.items("blk_plan").every((i) => i.kind !== "operation")).toBe(true), {
+    await waitFor(() => expect(again.result.current.items(shot).every((i) => i.kind !== "operation")).toBe(true), {
       timeout: POLL_MS * 3 + 2000,
     });
   }, 15000);
@@ -89,21 +89,21 @@ describe("usePolloRuns", () => {
   test("a refused ticket or a run past ten minutes fails with a notice", async () => {
     const now = Date.now();
     const runs: PolloRun[] = [
-      { taskId: "t1", ticket: "bad", shotId: "blk_plan", modelId: "nano-banana-2", prompt: "a", startedAt: now, status: "processing" },
-      { taskId: "t2", ticket: "k2", shotId: "blk_plan", modelId: "nano-banana-2", prompt: "b", startedAt: now - TIMEOUT_MS - 1, status: "processing" },
+      { taskId: "t1", ticket: "bad", shotId: "r1:ir_shot", modelId: "nano-banana-2", prompt: "a", startedAt: now, status: "processing" },
+      { taskId: "t2", ticket: "k2", shotId: "r1:ir_shot", modelId: "nano-banana-2", prompt: "b", startedAt: now - TIMEOUT_MS - 1, status: "processing" },
     ];
     localStorage.setItem("ca_pollo_v1", JSON.stringify({ c1: runs }));
     stubFetch((u) => (u.includes("ticket=bad") ? jsonRes({ code: "not-found" }, 404) : undefined));
     const { result } = renderHook(() => usePolloRuns("c1"));
-    await waitFor(() => expect(result.current.items("blk_plan").every((i) => i.kind === "notice")).toBe(true), { timeout: POLL_MS + 2000 });
-    expect(result.current.items("blk_plan")[1]).toMatchObject({ kind: "notice", tone: "error", text: COPY.failed });
+    await waitFor(() => expect(result.current.items(shot).every((i) => i.kind === "notice")).toBe(true), { timeout: POLL_MS + 2000 });
+    expect(result.current.items(shot)[1]).toMatchObject({ kind: "notice", tone: "error", text: COPY.failed });
   }, 10000);
 
   test("a refused card throws its code and stores nothing", async () => {
     stubFetch((u) => (u === "/api/pollo/runs" ? jsonRes({ code: "daily-limit" }, 429) : undefined));
     const { result } = renderHook(() => usePolloRuns("c1"));
     await expect(result.current.start(shot, shots)).rejects.toThrow("daily-limit");
-    expect(result.current.has("blk_plan")).toBe(false);
+    expect(result.current.has(shot)).toBe(false);
   });
 
   test("a shot that failed to start shows why", async () => {
@@ -112,12 +112,24 @@ describe("usePolloRuns", () => {
     await act(async () => {
       await result.current.start(shot, shots);
     });
-    expect(result.current.items("blk_plan")[1]).toMatchObject({ kind: "notice", text: COPY.outOfCredit });
+    expect(result.current.items(shot)[1]).toMatchObject({ kind: "notice", text: COPY.outOfCredit });
   });
 });
 
 test("withPollo puts each shot's results right after it", () => {
   const items: ThreadItem[] = [{ kind: "text", id: "a", text: "hi" }, shot, { kind: "text", id: "b", text: "bye" }];
   const extra: ThreadItem = { kind: "notice", id: "n", tone: "error", text: "x" };
-  expect(withPollo(items, (id) => (id === "blk_plan" ? [extra] : [])).map((i) => i.id)).toEqual(["a", "blk_plan", "n", "b"]);
+  expect(withPollo(items, (s) => (s.inputRequestId === "ir_shot" ? [extra] : [])).map((i) => i.id)).toEqual(["a", "blk_plan", "n", "b"]);
+});
+
+test("results stay with their shot when the shot's id changes after a reload", async () => {
+  stubFetch();
+  const live = { ...shot, id: "local-123:blk_plan" };
+  const { result } = renderHook(() => usePolloRuns("c1"));
+  await act(async () => {
+    await result.current.start(live, shots);
+  });
+  const reloaded = { ...shot, id: "r1:blk_plan" };
+  expect(result.current.has(reloaded)).toBe(true);
+  expect(withPollo([reloaded], result.current.items).map((i) => i.kind)).toEqual(["shot", "operation", "operation"]);
 });

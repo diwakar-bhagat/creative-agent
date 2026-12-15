@@ -105,7 +105,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
                   item={item}
                   onRunFal={(s) => chat.answer(s, { kind: "approval", decision: "approve" }, `fal-${s.inputRequestId}`)}
                   onCancel={(s) => chat.answer(s, { kind: "approval", decision: "reject" }, `cancel-${s.inputRequestId}`)}
-                  pollo={pollo.has(item.id)}
+                  pollo={pollo.has(item)}
                   onRunPollo={async (s, shots) => {
                     // Pollo first: if it refuses, fal's plan is still there to run.
                     try {
