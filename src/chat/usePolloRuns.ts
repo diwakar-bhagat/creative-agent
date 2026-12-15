@@ -127,21 +127,21 @@ export function usePolloRuns(chatId: string | undefined) {
       const now = Date.now();
       for (const r of readRuns(id).filter((x) => x.status === "processing")) {
         let patch: Partial<PolloRun> | null = null;
-        if (now - r.startedAt > TIMEOUT_MS) patch = { status: "failed", error: COPY.failed };
-        else {
-          try {
-            const res = await fetch(`/api/pollo/tasks/${encodeURIComponent(r.taskId)}?ticket=${encodeURIComponent(r.ticket)}`);
-            if (res.status === 404) patch = { status: "failed", error: COPY.failed };
-            else if (res.ok) {
-              const b = (await res.json()) as Partial<PolloRun>;
-              if (b.status === "succeed" && typeof b.url === "string") {
-                patch = { status: "succeed", url: b.url, mimeType: b.mimeType, costUsd: b.costUsd ?? POLLO_MODELS[r.modelId].priceUsd };
-              } else if (b.status === "failed") patch = { status: "failed", error: b.error || COPY.failed };
-              else setLive(true);
-            }
-          } catch {
-            // offline for a moment: try again on the next tick
+        // Past the timeout, ask Pollo once more: it may have finished (and charged) while nobody watched.
+        const late = now - r.startedAt > TIMEOUT_MS;
+        try {
+          const res = await fetch(`/api/pollo/tasks/${encodeURIComponent(r.taskId)}?ticket=${encodeURIComponent(r.ticket)}`);
+          if (res.status === 404) patch = { status: "failed", error: COPY.failed };
+          else if (res.ok) {
+            const b = (await res.json()) as Partial<PolloRun>;
+            if (b.status === "succeed" && typeof b.url === "string") {
+              patch = { status: "succeed", url: b.url, mimeType: b.mimeType, costUsd: b.costUsd ?? POLLO_MODELS[r.modelId].priceUsd };
+            } else if (b.status === "failed") patch = { status: "failed", error: b.error || COPY.failed };
+            else if (late) patch = { status: "failed", error: COPY.failed };
+            else setLive(true);
           }
+        } catch {
+          // offline for a moment: try again on the next tick
         }
         if (stopped) return;
         if (patch) {

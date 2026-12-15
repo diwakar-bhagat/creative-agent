@@ -99,6 +99,16 @@ describe("usePolloRuns", () => {
     expect(result.current.items(shot)[1]).toMatchObject({ kind: "notice", tone: "error", text: COPY.failed });
   }, 10000);
 
+  test("a run past ten minutes that Pollo finished still shows its result", async () => {
+    const runs: PolloRun[] = [
+      { taskId: "t3", ticket: "k3", shotId: "r1:ir_shot", modelId: "nano-banana-2", prompt: "a", startedAt: Date.now() - TIMEOUT_MS - 1, status: "processing" },
+    ];
+    localStorage.setItem("ca_pollo_v1", JSON.stringify({ c1: runs }));
+    stubFetch((u) => (u.includes("/t3?") ? jsonRes({ status: "succeed", url: "/late.jpg", mimeType: "image/jpeg", costUsd: 0.067 }) : undefined));
+    const { result } = renderHook(() => usePolloRuns("c1"));
+    await waitFor(() => expect(result.current.items(shot)[0]).toMatchObject({ kind: "image", url: "/late.jpg" }), { timeout: POLL_MS + 2000 });
+  }, 10000);
+
   test("a refused card throws its code and stores nothing", async () => {
     stubFetch((u) => (u === "/api/pollo/runs" ? jsonRes({ code: "daily-limit" }, 429) : undefined));
     const { result } = renderHook(() => usePolloRuns("c1"));
