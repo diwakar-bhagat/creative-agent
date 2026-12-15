@@ -8,10 +8,10 @@ afterEach(() => {
   setAgentSource(undefined);
 });
 
-test("mock mode refuses to run on a deployment: its state lives in one process", () => {
+test("mock mode runs on a deployment too, as a labelled demo (one function keeps its runs warm)", () => {
   process.env.FAL_MODE = "mock";
-  process.env.VERCEL_ENV = "preview";
-  expect(() => getAgentSource()).toThrow(/local only/);
+  process.env.VERCEL_ENV = "production";
+  expect(getAgentSource().mode).toBe("mock");
 });
 
 test("mock mode runs locally", () => {

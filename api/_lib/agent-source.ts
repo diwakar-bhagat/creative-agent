@@ -35,10 +35,8 @@ export { SAFETY_CAP_USD } from "./cap.js";
 const g = globalThis as { __agentSource?: AgentSource };
 
 export function getAgentSource(): AgentSource {
-  if (!g.__agentSource && process.env.FAL_MODE === "mock" && process.env.VERCEL_ENV) {
-    // Each Vercel function has its own memory, so replayed runs can't be found again.
-    throw new Error("FAL_MODE=mock is local only; deploy with FAL_MODE=live");
-  }
+  // On Vercel, mock runs live in the one warm router function's memory: fine for a labelled
+  // demo, but a fresh instance forgets them (the app then says the chat isn't there).
   if (!g.__agentSource) g.__agentSource = process.env.FAL_MODE === "mock" ? createMockSource() : createLiveSource();
   return g.__agentSource;
 }
