@@ -14,8 +14,9 @@ type Notice = Extract<ThreadItem, { kind: "notice" }>;
 export type Turn = { key: string; responseId?: string; user: UserItem; items: ThreadItem[] };
 export type ChatStatus = "idle" | "running" | "waiting" | "error";
 
-export type ChatState = { turns: Turn[]; status: ChatStatus; spentUsd: number; notice?: Notice; loading: boolean };
-export const initialChat: ChatState = { turns: [], status: "idle", spentUsd: 0, loading: false };
+/** `spentKnown`: spentUsd came from the server. Until then the rail keeps what it had. */
+export type ChatState = { turns: Turn[]; status: ChatStatus; spentUsd: number; spentKnown: boolean; notice?: Notice; loading: boolean };
+export const initialChat: ChatState = { turns: [], status: "idle", spentUsd: 0, spentKnown: false, loading: false };
 
 export type ChatAction =
   | { type: "reset" }
@@ -24,6 +25,7 @@ export type ChatAction =
   | { type: "user"; key: string; text: string; attachments: AttachmentRef[] }
   | { type: "event"; event: StreamEvent }
   | { type: "status"; status: ChatStatus }
+  | { type: "spent"; spentUsd: number }
   | { type: "notice"; notice: Notice };
 
 const statusOf = (phase: AgentPhase): ChatStatus =>
@@ -36,7 +38,9 @@ export function chatReducer(s: ChatState, a: ChatAction): ChatState {
     case "loading":
       return { ...initialChat, loading: true };
     case "load":
-      return { ...s, turns: a.turns, spentUsd: a.spentUsd, loading: false, notice: undefined };
+      return { ...s, turns: a.turns, spentUsd: a.spentUsd, spentKnown: true, loading: false, notice: undefined };
+    case "spent":
+      return { ...s, spentUsd: a.spentUsd, spentKnown: true };
     case "user":
       return {
         ...s,
@@ -133,6 +137,18 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   const backoff = () => optsRef.current.backoffMs ?? [1000, 2000, 4000];
 
   /** Reads one SSE response. Returns how the stream ended. */
+  /** The stream carries no cost; after a run finishes, read what the chat has cost so far. */
+  const refreshSpent = useCallback(async (c: { id: string; token: string }) => {
+    try {
+      const res = await fetch(`/api/chats/${c.id}?token=${encodeURIComponent(c.token)}`);
+      if (!res.ok) return;
+      const { spentUsd } = (await res.json()) as { spentUsd?: unknown };
+      if (typeof spentUsd === "number" && chat.current?.id === c.id) dispatch({ type: "spent", spentUsd });
+    } catch {
+      // A missed cost is not worth an error: the rail keeps what it had until the chat is opened again.
+    }
+  }, []);
+
   const follow = useCallback(async (res: Response, signal: AbortSignal): Promise<End> => {
     const r: { end: End } = { end: "detached" };
     await readSse(
@@ -158,9 +174,12 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
       },
       signal,
     );
-    if (r.end === "finished" && chat.current) patchChat(chat.current.id, { activeResponseId: undefined });
+    if (r.end === "finished" && chat.current) {
+      patchChat(chat.current.id, { activeResponseId: undefined });
+      void refreshSpent(chat.current);
+    }
     return r.end;
-  }, []);
+  }, [refreshSpent]);
 
   /** Re-attach to a running response, with backoff. Never starts a new run. */
   const reattach = useCallback(
@@ -387,10 +406,10 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
     if (!chatIdNow) return;
     const cur = getChat(chatIdNow);
     if (!cur) return;
-    const spent = state.loading ? cur.spentUsd : state.spentUsd;
+    const spent = state.loading || !state.spentKnown ? cur.spentUsd : state.spentUsd;
     if (cur.spentUsd === spent && cur.summary === summary) return;
     patchChat(chatIdNow, { spentUsd: spent, summary: summary ?? cur.summary });
-  }, [chatIdNow, state.spentUsd, state.loading, summary]);
+  }, [chatIdNow, state.spentUsd, state.spentKnown, state.loading, summary]);
 
   return {
     items,

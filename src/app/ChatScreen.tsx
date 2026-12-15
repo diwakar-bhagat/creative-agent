@@ -83,6 +83,9 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
           <div className="flex flex-1 flex-col justify-end px-4 pt-12 pb-6 sm:px-6">
             <EmptyHeading />
           </div>
+        ) : chat.loading ? (
+          // Thread mounts once the chat has loaded, so what it loaded counts as already there.
+          <div className="flex-1" />
         ) : (
           <Thread
             items={chat.items}

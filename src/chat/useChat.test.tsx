@@ -316,3 +316,26 @@ describe("review fixes", () => {
     await waitFor(() => expect(calls(f, "/api/responses/r2/cancel")).toHaveLength(1));
   });
 });
+
+test("a run's cost reaches the history rail once it finishes, and an unknown cost is never shown as $0.00", async () => {
+  let finished = false;
+  mockFetch((u) => {
+    if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+    if (u.endsWith("/messages")) {
+      finished = true;
+      return sse([snap("r1", [text("a", "x")], "finished")]);
+    }
+    if (u.startsWith("/api/chats/c1")) return jsonRes({ turns: [], spentUsd: 0.31 });
+    return jsonRes({}, 404);
+  });
+  const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0] }));
+  await act(async () => {
+    await result.current.ensureChat();
+  });
+  expect(getChat("c1")?.spentUsd).toBeUndefined();
+  await act(async () => {
+    await result.current.send("make it", []);
+  });
+  expect(finished).toBe(true);
+  await waitFor(() => expect(getChat("c1")?.spentUsd).toBe(0.31));
+});
