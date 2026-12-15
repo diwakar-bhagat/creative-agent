@@ -70,3 +70,44 @@ test("switching from a running chat to another does not build up the other chat'
   await settle();
   expect(buildUps(container)).toEqual([null, null]);
 });
+
+test("a guided chat: Run on Pollo starts Pollo first, then turns down fal's plan, and the result shows under the card", async () => {
+  localStorage.setItem("ca_chats_v1", JSON.stringify([{ id: "g", token: "t", title: "G", updatedAt: Date.now() }]));
+  const shot = {
+    kind: "shot",
+    id: "blk_plan",
+    responseId: "rg",
+    inputRequestId: "ir_shot",
+    title: "Cup",
+    state: "pending",
+    steps: [{ id: "s1", label: "Hero image", prompt: "A white cup", kind: "image" }],
+  };
+  const order: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, init?: RequestInit) => {
+      const u = String(url);
+      const ok = (b: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status }));
+      if (u.startsWith("/api/chats/g")) return ok({ turns: [{ responseId: "rg", user: { kind: "user", id: "u", text: "a cup", attachments: [] }, items: [shot] }], spentUsd: 0 });
+      if (u === "/api/pollo/runs") {
+        order.push("pollo");
+        expect(JSON.parse(String(init?.body)).shots).toEqual([{ modelId: "nano-banana-2", prompt: "A white cup", aspect: "1:1" }]);
+        return ok({ tasks: [{ index: 0, taskId: "t1", ticket: "k1" }], priceUsd: 0.067 });
+      }
+      if (u.includes("/answer")) {
+        order.push("reject:" + JSON.parse(String(init?.body)).answer.decision);
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (u.startsWith("/api/responses/rg/stream")) return new Promise(() => {});
+      return ok({});
+    }),
+  );
+  const { container, findByRole, findByText } = screen("/c/g");
+  await settle();
+  await act(async () => (await findByRole("radio", { name: "Pollo" })).click());
+  await act(async () => (await findByRole("button", { name: "Run on Pollo · $0.07" })).click());
+  await settle();
+  expect(order).toEqual(["pollo", "reject:reject"]);
+  expect(await findByText(/Sent to Pollo/)).toBeTruthy();
+  expect(container.querySelector('[data-kind="operation"]')?.textContent).toContain("Pollo · Nano Banana 2");
+});

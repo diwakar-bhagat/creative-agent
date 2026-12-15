@@ -1,7 +1,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useChat } from "../chat/useChat";
+import { PolloError, polloErrorText, usePolloRuns, withPollo } from "../chat/usePolloRuns";
 import { useRanHere } from "../chat/useRanHere";
 import { Composer, type ComposerHandle } from "../composer/Composer";
 import { StarterPrompts } from "../composer/StarterPrompts";
@@ -26,11 +27,14 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
   const [drawer, setDrawer] = useState(false);
   const [toast, setToast] = useState<string | null>((location.state as { toast?: string } | null)?.toast ?? null);
 
+  const pollo = usePolloRuns(id);
   const chat = useChat(id, {
     onCreated: (newId) => navigate(`/c/${newId}`, { replace: !id }),
     onUnauthorized: () => navigate("/invite", { replace: true }),
     onMissing: () => navigate("/", { replace: true, state: { toast: MISSING_CHAT } }),
+    extra: { items: pollo.media, spentUsd: pollo.spentUsd },
   });
+  const items = useMemo(() => withPollo(chat.items, pollo.items), [chat.items, pollo.items]);
 
   useEffect(() => {
     const t = (location.state as { toast?: string } | null)?.toast;
@@ -44,7 +48,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
 
   const uploadContext = useCallback(() => chat.ensureChat(), [chat.ensureChat]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = chat.items.length === 0 && !chat.loading;
-  const ranHere = useRanHere(id, chat.status === "running");
+  const ranHere = useRanHere(id, chat.status === "running") || pollo.live;
   useBuildUp(composerBox, empty, { variant: "generation", onceKey: "built-up" });
   const rail = (onNavigate?: () => void) => <HistoryRail activeId={id} mode={mode} onNavigate={onNavigate} />;
 
@@ -89,7 +93,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
           <div className="flex-1" />
         ) : (
           <Thread
-            items={chat.items}
+            items={items}
             live={ranHere}
             onUseInNext={(r) => composer.current?.addArtifact(r)}
             onAction={(a) => (a === "retry" ? void chat.retry() : a === "new-chat" ? navigate("/") : undefined)}
@@ -101,7 +105,18 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
                   item={item}
                   onRunFal={(s) => chat.answer(s, { kind: "approval", decision: "approve" }, `fal-${s.inputRequestId}`)}
                   onCancel={(s) => chat.answer(s, { kind: "approval", decision: "reject" }, `cancel-${s.inputRequestId}`)}
-                  onRunPollo={() => Promise.reject(new Error("Pollo is wired in the next step"))}
+                  pollo={pollo.has(item.id)}
+                  onRunPollo={async (s, shots) => {
+                    // Pollo first: if it refuses, fal's plan is still there to run.
+                    try {
+                      await pollo.start(s, shots);
+                    } catch (e) {
+                      setToast(polloErrorText(e instanceof PolloError ? e.code : "upstream"));
+                      throw e;
+                    }
+                    // Then tell fal not to make it. If that fails, the plan just waits unanswered.
+                    await chat.answer(s, { kind: "approval", decision: "reject" }, `pollo-${s.inputRequestId}`).catch(() => {});
+                  }}
                 />
               ) : (
                 <ApprovalCard item={item} onAnswer={chat.answer} />

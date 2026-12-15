@@ -70,6 +70,8 @@ export type UseChatOptions = {
   onUnauthorized?: () => void;
   onMissing?: () => void;
   backoffMs?: number[];
+  /** Results made outside fal (Pollo): counted in the rail's summary and cost. */
+  extra?: { items: ThreadItem[]; spentUsd: number };
 };
 
 const notice = (text: string, action?: Notice["action"]): Notice => ({ kind: "notice", id: `client:${Date.now()}`, tone: "error", text, action });
@@ -400,17 +402,19 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
 
   // Keep the history rail's row current: what this chat cost and what it made. Writes only on
   // change, so a stream of snapshots does not rewrite storage each time.
-  const summary = useMemo(() => summarize(items), [items]);
+  const extraItems = opts.extra?.items;
+  const extraSpent = opts.extra?.spentUsd ?? 0;
+  const summary = useMemo(() => summarize(extraItems?.length ? [...items, ...extraItems] : items), [items, extraItems]);
   const chatIdNow = chat.current?.id;
   useEffect(() => {
     if (!chatIdNow) return;
     const cur = getChat(chatIdNow);
     if (!cur) return;
-    const spent = state.loading || !state.spentKnown ? cur.spentUsd : state.spentUsd;
+    const spent = state.loading || !state.spentKnown ? cur.spentUsd : Math.round((state.spentUsd + extraSpent) * 10000) / 10000;
     const made = summary ?? cur.summary;
     if (cur.spentUsd === spent && cur.summary === made) return;
     patchChat(chatIdNow, { spentUsd: spent, summary: made });
-  }, [chatIdNow, state.spentUsd, state.spentKnown, state.loading, summary]);
+  }, [chatIdNow, state.spentUsd, state.spentKnown, state.loading, summary, extraSpent]);
 
   return {
     items,

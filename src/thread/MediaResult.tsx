@@ -85,6 +85,7 @@ export function MediaResult({ item, onUseInNext, buildUp = false }: { item: Item
       )}
       {!expired && (
         <figcaption className="flex flex-wrap items-center gap-1 border-t border-rule px-2 py-1.5">
+          {item.label && <span className="type-label min-w-0 truncate px-2">{item.label}</span>}
           <a
             href={item.url}
             download
@@ -96,7 +97,13 @@ export function MediaResult({ item, onUseInNext, buildUp = false }: { item: Item
           </a>
           <Button
             tone="plain"
-            onClick={() => onUseInNext({ kind: "artifact", artifactId: item.artifactId, url: item.url, mimeType: item.mimeType })}
+            onClick={() =>
+              onUseInNext(
+                item.source === "pollo"
+                  ? { kind: item.mimeType.startsWith("image/") ? "image" : "file", url: item.url, mimeType: item.mimeType, name: item.label }
+                  : { kind: "artifact", artifactId: item.artifactId, url: item.url, mimeType: item.mimeType },
+              )
+            }
           >
             Use in next message
           </Button>

@@ -122,6 +122,20 @@ describe("useChat", () => {
     expect(getChat("c1")?.summary).toBe("1 image");
   });
 
+  test("the rail counts Pollo results and their cost too", async () => {
+    upsertChat({ id: "c1", token: "t1", title: "x", updatedAt: 1 });
+    const image: ThreadItem = { kind: "image", id: "i", artifactId: "a_i", url: "/i.jpg", mimeType: "image/jpeg" };
+    const pollo: ThreadItem = { kind: "video", id: "pollo:t2", artifactId: "pollo:t2", url: "/v.mp4", mimeType: "video/mp4", source: "pollo" };
+    mockFetch((u) => {
+      if (u.startsWith("/api/chats/c1?")) return jsonRes({ turns: [{ responseId: "r1", user: { kind: "user", id: "u", text: "hi", attachments: [] }, items: [image] }], spentUsd: 0.42 });
+      return jsonRes({}, 404);
+    });
+    const extra = { items: [pollo], spentUsd: 0.2232 };
+    renderHook(() => useChat("c1", { backoffMs: [0, 0, 0], extra }));
+    await waitFor(() => expect(getChat("c1")?.spentUsd).toBeCloseTo(0.6432, 4));
+    expect(getChat("c1")?.summary).toBe("1 image · 1 video");
+  });
+
   test("detached event triggers reattach", async () => {
     const f = mockFetch((u) => {
       if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });

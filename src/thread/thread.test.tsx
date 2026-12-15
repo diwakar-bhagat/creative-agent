@@ -97,3 +97,20 @@ test("a very tall result keeps a frame wide enough for its actions", () => {
   const fig = container.querySelector('figure[data-kind="image"]') as HTMLElement;
   expect(fig.style.minWidth).toBe("min(100%, 280px)");
 });
+
+test("a Pollo result shows its label and goes on as a plain link", () => {
+  const onUseInNext = vi.fn();
+  const item: ThreadItem = {
+    kind: "image",
+    id: "pollo:t1",
+    artifactId: "pollo:t1",
+    url: "https://cdn.example/x.png",
+    mimeType: "image/png",
+    label: "Pollo · Nano Banana 2",
+    source: "pollo",
+  };
+  render(<MemoryRouter><Bare items={[item]} onUseInNext={onUseInNext} onAction={() => {}} /></MemoryRouter>);
+  expect(screen.getByText("Pollo · Nano Banana 2")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Use in next message" }));
+  expect(onUseInNext).toHaveBeenCalledWith({ kind: "image", url: "https://cdn.example/x.png", mimeType: "image/png", name: "Pollo · Nano Banana 2" });
+});

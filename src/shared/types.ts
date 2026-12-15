@@ -110,6 +110,10 @@ export type MediaItem = {
   expiresAt?: string;
   /** The operation that produced it; the progress card morphs into this card. */
   layoutId?: string;
+  /** Shown under the result, e.g. "Pollo · Nano Banana 2". */
+  label?: string;
+  /** Made on Pollo: not a fal artifact, so it is sent on as a plain image or file link. */
+  source?: "pollo";
 };
 
 /** One step of a shot card: what it makes and the prompt fal wrote for it. */
