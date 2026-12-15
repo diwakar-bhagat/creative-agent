@@ -30,15 +30,16 @@ export function MediaResult({ item, onUseInNext, buildUp = false }: { item: Item
       layoutId={item.layoutId}
       transition={MORPH}
       className="flex w-full flex-col overflow-hidden rounded-[14px] border border-rule bg-surface"
-      // The frame is as wide as the picture: never wider than 640px, never taller than 70% of the window.
-      style={{ maxWidth: expired ? 640 : `min(640px, calc(70vh * ${shown}))` }}
+      // The frame is as wide as the picture: never wider than 640px, never taller than 70% of the
+      // window, and never so narrow that its actions are cut off (a tall picture then sits centred).
+      style={{ maxWidth: expired ? 640 : `min(640px, calc(70vh * ${shown}))`, minWidth: "min(100%, 280px)" }}
     >
       {expired ? (
         <p className="px-4 py-6 text-[14px] text-muted">{COPY.expired}</p>
       ) : (
         <div
           className={`t-skel w-full ${ratio ? "is-revealed" : ""}`}
-          style={{ aspectRatio: String(shown) }}
+          style={{ aspectRatio: String(shown), maxHeight: "70vh" }}
         >
           <div className="t-skel-skeleton is-pulsing" aria-hidden>
             <div className="size-full bg-rule/60" />
@@ -62,7 +63,7 @@ export function MediaResult({ item, onUseInNext, buildUp = false }: { item: Item
                         }
                       }}
                       onError={() => setExpired(true)}
-                      className="block size-full object-cover"
+                      className="block size-full object-contain"
                     />
                   </button>
                 }

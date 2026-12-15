@@ -43,3 +43,11 @@ test("footer no longer shows spent this chat", () => {
   show();
   expect(screen.queryByText(/spent this chat/)).toBeNull();
 });
+
+test("a row is read once: the link's name is its text, with no tooltip repeating it", () => {
+  seed([{ title: "Product photo of a ceramic cup", summary: "2 images", spentUsd: 0.5 }]);
+  show();
+  const link = screen.getByRole("link", { name: /Product photo of a ceramic cup/ });
+  expect(link).not.toHaveAttribute("title");
+  expect(screen.getByText("Product photo of a ceramic cup")).toHaveAttribute("title", "Product photo of a ceramic cup");
+});

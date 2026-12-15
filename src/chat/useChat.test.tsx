@@ -339,3 +339,14 @@ test("a run's cost reaches the history rail once it finishes, and an unknown cos
   expect(finished).toBe(true);
   await waitFor(() => expect(getChat("c1")?.spentUsd).toBe(0.31));
 });
+
+test("opening a chat does not rewrite its history row while it loads", async () => {
+  upsertChat({ id: "c1", token: "t1", title: "x", updatedAt: 1, spentUsd: 0.42, summary: "1 image" });
+  mockFetch(() => new Promise<Response>(() => {}));
+  const writes = vi.fn();
+  window.addEventListener("ca-chats", writes);
+  renderHook(() => useChat("c1", { backoffMs: [0, 0, 0] }));
+  await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+  window.removeEventListener("ca-chats", writes);
+  expect(writes).not.toHaveBeenCalled();
+});

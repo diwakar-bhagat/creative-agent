@@ -91,3 +91,9 @@ test("loaded results do not build up", () => {
   idle.rerender(<Bare items={[all[0], all[5]]} {...props} live={false} />);
   expect(idle.container.querySelector('figure[data-kind="image"]')).not.toHaveAttribute("data-build-up");
 });
+
+test("a very tall result keeps a frame wide enough for its actions", () => {
+  const { container } = render(<Bare items={[all[5]]} onUseInNext={() => {}} onAction={() => {}} />, { wrapper: MemoryRouter });
+  const fig = container.querySelector('figure[data-kind="image"]') as HTMLElement;
+  expect(fig.style.minWidth).toBe("min(100%, 280px)");
+});

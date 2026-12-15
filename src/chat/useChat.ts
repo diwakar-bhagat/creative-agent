@@ -407,8 +407,9 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
     const cur = getChat(chatIdNow);
     if (!cur) return;
     const spent = state.loading || !state.spentKnown ? cur.spentUsd : state.spentUsd;
-    if (cur.spentUsd === spent && cur.summary === summary) return;
-    patchChat(chatIdNow, { spentUsd: spent, summary: summary ?? cur.summary });
+    const made = summary ?? cur.summary;
+    if (cur.spentUsd === spent && cur.summary === made) return;
+    patchChat(chatIdNow, { spentUsd: spent, summary: made });
   }, [chatIdNow, state.spentUsd, state.spentKnown, state.loading, summary]);
 
   return {
