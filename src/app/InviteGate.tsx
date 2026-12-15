@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../ui/Button";
+import { headerLink, PageHeader } from "../ui/PageHeader";
 
 /** One field. The code comes in the submission email; without it, the demo chat. */
 export function InviteGate() {
@@ -30,39 +31,48 @@ export function InviteGate() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[400px] flex-col justify-center gap-8 px-5 py-10">
-      <div className="flex flex-col gap-2">
-        <h1 className="type-display">Creative agent</h1>
-        <p className="text-muted">Describe an image or video, and an agent on fal makes it. Enter your invite code to start.</p>
-      </div>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-2">
-        <label htmlFor="invite" className="text-[14px] font-medium">
-          Invite code
-        </label>
-        <input
-          id="invite"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          autoFocus
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "invite-error" : undefined}
-          className="min-h-12 rounded-[14px] border border-rule bg-surface px-4 font-mono text-[16px] outline-none focus:border-muted aria-[invalid=true]:border-danger"
-        />
-        {error && (
-          <p id="invite-error" role="alert" className="text-[14px] text-danger">
-            {error}
-          </p>
-        )}
-        <Button type="submit" tone="primary" disabled={busy} className="mt-2">
-          {busy ? "Checking…" : "Continue"}
-        </Button>
-      </form>
-      <Link to="/demo" className="inline-flex min-h-11 items-center self-start text-[14px] text-muted underline underline-offset-2 hover:text-fg">
-        See a demo chat
-      </Link>
-    </main>
+    <div className="flex min-h-dvh flex-col">
+      <PageHeader
+        className="mx-auto w-full max-w-[720px] px-4 sm:px-6"
+        action={
+          <Link to="/demo" className={headerLink}>
+            See a demo chat
+          </Link>
+        }
+      />
+      <main className="mx-auto flex w-full max-w-[600px] flex-1 flex-col justify-center gap-8 px-4 pb-16 sm:px-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <h1 className="type-display">Creative agent</h1>
+          <p className="max-w-[440px] text-[16px] text-muted">Describe an image or a short video, and an agent on fal makes it. Enter your invite code to start.</p>
+        </div>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-2">
+          <label htmlFor="invite" className="px-1 text-[14px] font-medium">
+            Invite code
+          </label>
+          <div className="composer-card flex items-center gap-2 p-2 pl-4">
+            <input
+              id="invite"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              autoFocus
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "invite-error" : undefined}
+              className="min-h-11 min-w-0 flex-1 bg-transparent font-mono text-[16px] outline-none"
+            />
+            <Button type="submit" tone="primary" disabled={busy}>
+              {busy ? "Checking…" : "Continue"}
+            </Button>
+          </div>
+          {error && (
+            <p id="invite-error" role="alert" className="px-1 text-[14px] text-danger">
+              {error}
+            </p>
+          )}
+        </form>
+      </main>
+    </div>
   );
 }

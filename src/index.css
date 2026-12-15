@@ -217,3 +217,8 @@ h2 {
     --cmp-ring: inset 0 0 0 1px rgb(255 255 255 / 0.4);
   }
 }
+/* A field inside the box that failed validation (the invite code) marks the whole box. */
+.composer-card:has([aria-invalid="true"]),
+.composer-card:has([aria-invalid="true"]):focus-within {
+  --cmp-ring: 0 0 0 1px var(--danger);
+}

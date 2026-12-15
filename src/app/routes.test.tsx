@@ -85,3 +85,13 @@ test("demo items have unique ids and layoutIds", async () => {
   const layoutIds = DEMO_ITEMS.flatMap((i) => ("layoutId" in i ? [i.layoutId] : []));
   expect(new Set(layoutIds).size).toBe(layoutIds.length);
 });
+
+test("invite and demo show the same header", async () => {
+  const invite = at("/invite", () => jsonRes({}, 404));
+  expect(within(screen.getByRole("banner")).getByText("Creative agent")).toBeInTheDocument();
+  invite.unmount();
+  at("/demo", () => jsonRes({}, 404));
+  const banner = screen.getByRole("banner");
+  expect(within(banner).getByText("Creative agent")).toBeInTheDocument();
+  expect(within(banner).getByRole("link", { name: "I have an invite code" })).toBeInTheDocument();
+});

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { groupByDay, listChats } from "../chat/history";
+import { PageHeader } from "../ui/PageHeader";
 
 type Props = { activeId?: string; mode?: "live" | "mock"; onNavigate?: () => void };
 
@@ -20,8 +21,8 @@ export function HistoryRail({ activeId, mode, onNavigate }: Props) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-col gap-3 px-3 pt-4 pb-2">
-        <span className="px-2 text-[14px] font-medium">Creative agent</span>
+      <div className="flex flex-col gap-2 px-3 pt-1 pb-2">
+        <PageHeader className="px-2" />
         <Link
           to="/"
           onClick={onNavigate}
