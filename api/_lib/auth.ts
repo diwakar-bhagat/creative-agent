@@ -5,7 +5,14 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export type Session = { ownerId: string; day: string; runs: number; activeResponseId?: string };
+export type Session = {
+  ownerId: string;
+  day: string;
+  runs: number;
+  activeResponseId?: string;
+  /** The last response sent in Guided mode: only its plan may wait for a priced approval. */
+  guidedResponseId?: string;
+};
 
 export const COOKIE = "ca_session";
 export const DAILY_RUNS = 5;

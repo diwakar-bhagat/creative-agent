@@ -24,7 +24,9 @@ export async function GET(req: Request): Promise<Response> {
 
   const abort = new AbortController();
   const state: PipeState = { responseId };
-  return sseResponse(pipe(source, source.attach(responseId, abort.signal), chatId!, abort.signal, state), {}, {
+  return sseResponse(pipe(source, source.attach(responseId, abort.signal), chatId!, abort.signal, state, {
+    guided: s.guidedResponseId === responseId,
+  }), {}, {
     abort,
     onTimeout: () => ({ type: "detached", responseId }),
   });

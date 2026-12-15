@@ -39,7 +39,9 @@ export async function POST(req: Request): Promise<Response> {
 
   const abort = new AbortController();
   const state: PipeState = {};
-  const it = pipe(source, source.run({ conversationId: chatId, text, attachments, signal: abort.signal, guided: b.guided === true }), chatId, abort.signal, state)[
+  const it = pipe(source, source.run({ conversationId: chatId, text, attachments, signal: abort.signal, guided: b.guided === true }), chatId, abort.signal, state, {
+    guided: b.guided === true,
+  })[
     Symbol.asyncIterator
   ]();
 
@@ -58,7 +60,11 @@ export async function POST(req: Request): Promise<Response> {
     return json({ code: first.value.code, message: first.value.message }, status);
   }
 
-  const next: Session = { ...taken.next, activeResponseId: state.responseId };
+  const next: Session = {
+    ...taken.next,
+    activeResponseId: state.responseId,
+    guidedResponseId: b.guided === true ? state.responseId : taken.next.guidedResponseId,
+  };
   const rest = { [Symbol.asyncIterator]: () => it };
   return sseResponse(rest, { headers: { "set-cookie": sessionCookie(next) } }, {
     abort,

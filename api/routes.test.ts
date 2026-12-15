@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { setAgentSource } from "./_lib/agent-source";
+import { setAgentSource, type AgentSource } from "./_lib/agent-source";
+import guidedFixture from "../fixtures/runs/guided.json";
 import { createMockSource } from "./_lib/mock-source";
 import { POST as postSession } from "./session";
 import { POST as postChat } from "./chats/index";
@@ -12,7 +13,7 @@ import { POST as postCancel } from "./responses/[id]/cancel";
 import { POST as postPolloRun } from "./pollo/runs";
 import { GET as getPolloTask } from "./pollo/tasks/[id]";
 import { createMockPollo, setPolloClient, type PolloClient } from "./_lib/pollo";
-import { COPY, type StreamEvent } from "../src/shared/types";
+import { COPY, type AgentSnapshot, type StreamEvent } from "../src/shared/types";
 
 const B = "http://localhost";
 
@@ -242,6 +243,46 @@ describe("guided", () => {
     const end = after.at(-1) as Extract<StreamEvent, { type: "snapshot" }>;
     expect(end.items.find((i) => i.kind === "shot")).toMatchObject({ state: "approved" });
     expect(end.items.some((i) => i.kind === "image")).toBe(true);
+  });
+
+  /** fal's plan from the guided fixture, its approval worded with a price, as `retrieve` returns it. */
+  function pricedShot(chatId: string, estimated: number) {
+    const s = structuredClone(guidedFixture.snapshots.at(-1)) as unknown as AgentSnapshot;
+    s.fal.conversation_id = chatId;
+    (s.output.find((o) => o.type === "fal.input_request") as { prompt: string }).prompt = "This will cost about $0.40. Go ahead?";
+    s.usage = { cost: { estimated } };
+    return s;
+  }
+  function approve(rid: string, chat: { id: string; token: string }, cookie: string) {
+    return postAnswer(post(`/api/responses/${rid}/answer`, { chat: chat.id, token: chat.token, inputRequestId: "ir_shot", answer: { kind: "approval", decision: "approve" }, idempotencyKey: "k-cost" }, cookie));
+  }
+  function withRetrieve(snap: AgentSnapshot) {
+    const answer = vi.fn(async () => {});
+    setAgentSource({ ...createMockSource(), retrieve: async () => snap, answer } as AgentSource);
+    return answer;
+  }
+
+  test("a priced approval outside a guided run can't be approved", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const answer = withRetrieve(pricedShot(chat.id, 0.08));
+    const a = await approve("resp_guided", chat, cookie);
+    expect(a.status).toBe(400);
+    expect(await a.json()).toEqual({ code: "over-cap" });
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  test("a guided run's priced shot is approved only within the cap", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const r = await postMessage(post(`/api/chats/${chat.id}/messages`, { token: chat.token, text: "a ceramic cup", attachments: [], guided: true }, cookie));
+    const rid = ((await events(r)).at(-1) as { responseId: string }).responseId;
+    const over = withRetrieve(pricedShot(chat.id, 0.4));
+    expect((await approve(rid, chat, cookieOf(r))).status).toBe(400);
+    expect(over).not.toHaveBeenCalled();
+    const ok = withRetrieve(pricedShot(chat.id, 0.08));
+    expect((await approve(rid, chat, cookieOf(r))).status).toBe(204);
+    expect(ok).toHaveBeenCalled();
   });
 });
 
