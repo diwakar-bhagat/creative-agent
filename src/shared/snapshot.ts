@@ -118,6 +118,8 @@ function shotApprovals(s: AgentSnapshot): Map<string, Approval> {
     if (o.type !== "message") continue;
     for (const c of o.content) {
       if (c.type !== "fal.block" || c.kind !== "plan") continue;
+      // A plan with nothing to make stays as today's plan and approval cards.
+      if (!(c.data as AgentPlanData | undefined)?.steps?.length) continue;
       const a = byTarget.get(c.id) ?? byTarget.get(o.id);
       if (a) found.set(c.id, a);
     }

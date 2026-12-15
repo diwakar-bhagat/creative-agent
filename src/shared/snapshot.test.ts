@@ -115,6 +115,17 @@ describe("shot card", () => {
     expect(shotOf(guided.afterReject[0] as unknown as AgentSnapshot)).toMatchObject({ state: "rejected" });
   });
 
+  test("a plan with no steps keeps today's plain cards", () => {
+    const s = structuredClone(waiting);
+    const msg = s.output[0] as Extract<AgentSnapshot["output"][number], { type: "message" }>;
+    const block = msg.content.find((c) => c.type === "fal.block") as { data: { steps: unknown[] } };
+    block.data.steps = [];
+    const items = toThreadItems(s);
+    expect(items.some((i) => i.kind === "shot")).toBe(false);
+    expect(items.some((i) => i.kind === "approval")).toBe(true);
+    expect(isShotApproval(s, s.output[1] as AgentInputRequest)).toBe(false);
+  });
+
   test("a shot's approval is never taken for a cost approval", () => {
     const s = structuredClone(waiting);
     const ir = s.output[1] as AgentInputRequest;
