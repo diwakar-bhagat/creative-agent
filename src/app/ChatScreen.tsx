@@ -42,7 +42,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
 
   const uploadContext = useCallback(() => chat.ensureChat(), [chat.ensureChat]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = chat.items.length === 0 && !chat.loading;
-  useBuildUp(composerBox, empty);
+  useBuildUp(composerBox, empty, { variant: "generation", onceKey: "built-up" });
   const rail = (onNavigate?: () => void) => <HistoryRail activeId={id} mode={mode} onNavigate={onNavigate} />;
 
   return (
@@ -84,6 +84,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
         ) : (
           <Thread
             items={chat.items}
+            live={chat.status === "running"}
             onUseInNext={(r) => composer.current?.addArtifact(r)}
             onAction={(a) => (a === "retry" ? void chat.retry() : a === "new-chat" ? navigate("/") : undefined)}
             renderInput={(item) =>

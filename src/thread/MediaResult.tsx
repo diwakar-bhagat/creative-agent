@@ -1,8 +1,9 @@
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { COPY, type AttachmentRef, type ThreadItem } from "../shared/types";
 import { Button } from "../ui/Button";
 import { Lightbox } from "../ui/Lightbox";
+import { playBuildUp } from "../ui/useBuildUp";
 import { MORPH } from "./motion";
 
 type Item = Extract<ThreadItem, { kind: "image" | "video" }>;
@@ -10,9 +11,13 @@ type Item = Extract<ThreadItem, { kind: "image" | "video" }>;
 /**
  * An image or video result. A pulsing placeholder holds the space while the file loads,
  * then cross-fades and cross-blurs into it (transitions.dev skeleton reveal). It never
- * shows a broken icon: a file that fails to load says so.
+ * shows a broken icon: a file that fails to load says so. An image that arrives during a live run
+ * (`buildUp`) is made in front of you: sketch, halftone, dots, then the photo.
  */
-export function MediaResult({ item, onUseInNext }: { item: Item; onUseInNext: (ref: AttachmentRef) => void }) {
+export function MediaResult({ item, onUseInNext, buildUp = false }: { item: Item; onUseInNext: (ref: AttachmentRef) => void; buildUp?: boolean }) {
+  const played = useRef(false);
+  const stopBuildUp = useRef<() => void>(undefined);
+  useEffect(() => () => stopBuildUp.current?.(), []);
   const [expired, setExpired] = useState(false);
   const [ratio, setRatio] = useState<number | null>(null);
   const label = item.kind === "image" ? "Generated image" : "Generated video";
@@ -21,6 +26,7 @@ export function MediaResult({ item, onUseInNext }: { item: Item; onUseInNext: (r
   return (
     <motion.figure
       data-kind={item.kind}
+      data-build-up={buildUp || undefined}
       layoutId={item.layoutId}
       transition={MORPH}
       className="flex max-w-[640px] flex-col overflow-hidden rounded-[14px] border border-rule bg-surface"
@@ -45,7 +51,14 @@ export function MediaResult({ item, onUseInNext }: { item: Item; onUseInNext: (r
                     <img
                       src={item.url}
                       alt={label}
-                      onLoad={(e) => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight || 1)}
+                      onLoad={(e) => {
+                        const img = e.currentTarget;
+                        setRatio(img.naturalWidth / img.naturalHeight || 1);
+                        if (buildUp && !played.current) {
+                          played.current = true;
+                          stopBuildUp.current = playBuildUp(img, "image");
+                        }
+                      }}
                       onError={() => setExpired(true)}
                       className="block size-full object-cover"
                     />

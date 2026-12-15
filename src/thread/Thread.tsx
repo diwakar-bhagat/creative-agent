@@ -1,5 +1,5 @@
 import { LayoutGroup } from "framer-motion";
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { AttachmentRef, NoticeAction, ThreadItem } from "../shared/types";
 import { ActivityLine } from "./ActivityLine";
 import { AssistantText } from "./AssistantText";
@@ -19,13 +19,19 @@ type Props = {
   footer?: ReactNode;
   /** Follow new items to the bottom (a live chat). The read-only demo starts at the top. */
   follow?: boolean;
+  /** The agent is running: results that arrive now get the build-up. Loaded ones never do. */
+  live?: boolean;
 };
 
 const STICK_PX = 80;
 
 /** The conversation. Sticks to the bottom as it grows, unless the person has scrolled up to read. */
-export function Thread({ items, onUseInNext, onAction, renderInput, footer, follow = true }: Props) {
+export function Thread({ items, onUseInNext, onAction, renderInput, footer, follow = true, live = false }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
+  // Ids on screen at first render (loaded from history or the demo) never build up.
+  const [initial] = useState(() => new Set(items.map((i) => i.id)));
+  // Each new media item decides once, on its first render, whether it arrived during a run.
+  const fresh = useRef(new Map<string, boolean>());
   const stuck = useRef(follow);
 
   useLayoutEffect(() => {
@@ -69,7 +75,8 @@ export function Thread({ items, onUseInNext, onAction, renderInput, footer, foll
         return <OperationCard item={item} />;
       case "image":
       case "video":
-        return <MediaResult item={item} onUseInNext={onUseInNext} />;
+        if (!fresh.current.has(item.id)) fresh.current.set(item.id, live && !initial.has(item.id));
+        return <MediaResult item={item} onUseInNext={onUseInNext} buildUp={fresh.current.get(item.id)} />;
       case "question":
       case "approval":
         return renderInput?.(item) ?? null;

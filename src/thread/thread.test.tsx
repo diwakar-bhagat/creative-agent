@@ -74,3 +74,20 @@ test("notice action calls back", () => {
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(onAction).toHaveBeenCalledWith("retry");
 });
+
+test("results arriving during a live run build up", () => {
+  const props = { onUseInNext: () => {}, onAction: () => {}, live: true };
+  const { rerender, container } = render(<Bare items={[all[0]]} {...props} />, { wrapper: MemoryRouter });
+  rerender(<Bare items={[all[0], all[5]]} {...props} />);
+  expect(container.querySelector('figure[data-kind="image"]')).toHaveAttribute("data-build-up", "true");
+});
+
+test("loaded results do not build up", () => {
+  const props = { onUseInNext: () => {}, onAction: () => {} };
+  const live = render(<Bare items={[all[5]]} {...props} live />, { wrapper: MemoryRouter });
+  expect(live.container.querySelector('figure[data-kind="image"]')).not.toHaveAttribute("data-build-up");
+  live.unmount();
+  const idle = render(<Bare items={[all[0]]} {...props} live={false} />, { wrapper: MemoryRouter });
+  idle.rerender(<Bare items={[all[0], all[5]]} {...props} live={false} />);
+  expect(idle.container.querySelector('figure[data-kind="image"]')).not.toHaveAttribute("data-build-up");
+});
