@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { QuestionCard } from "./QuestionCard";
 import { ApprovalCard } from "./ApprovalCard";
+import { ShotCard } from "./ShotCard";
 import type { ThreadItem } from "../shared/types";
 
 const q = (multiple = false): Extract<ThreadItem, { kind: "question" }> => ({
@@ -83,4 +84,113 @@ test("approval sends one decision with one key", async () => {
   expect(onAnswer).toHaveBeenCalledTimes(1);
   expect(onAnswer.mock.calls[0][1]).toEqual({ kind: "approval", decision: "approve" });
   expect(await screen.findByText("Approved")).toBeInTheDocument();
+});
+
+describe("shot card", () => {
+  const shot = (over: Partial<Extract<ThreadItem, { kind: "shot" }>> = {}): Extract<ThreadItem, { kind: "shot" }> => ({
+    kind: "shot",
+    id: "blk_plan",
+    responseId: "r1",
+    inputRequestId: "ir_shot",
+    title: "Ceramic cup, two takes",
+    estimateUsd: 0.08,
+    state: "pending",
+    steps: [
+      { id: "st_1", label: "Hero image", prompt: "A white cup on oak", kind: "image" },
+      { id: "st_2", label: "Close-up", prompt: "The glazed rim", kind: "image" },
+    ],
+    ...over,
+  });
+  const handlers = () => ({
+    onRunFal: vi.fn(async () => {}),
+    onRunPollo: vi.fn(async () => {}),
+    onCancel: vi.fn(async () => {}),
+  });
+
+  test("fal: the steps as written, fal's estimate, Run approves", async () => {
+    const h = handlers();
+    render(<ShotCard item={shot()} {...h} />);
+    expect(screen.getByText("A white cup on oak")).toBeInTheDocument();
+    expect(screen.getByText("About $0.08 on fal")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Run on fal" }));
+    expect(h.onRunFal).toHaveBeenCalledTimes(1);
+  });
+
+  test("fal without an estimate says when it is priced", () => {
+    render(<ShotCard item={shot({ estimateUsd: undefined })} {...handlers()} />);
+    expect(screen.getByText("fal prices it when it runs")).toBeInTheDocument();
+  });
+
+  test("fal over the cap cannot run", () => {
+    render(<ShotCard item={shot({ estimateUsd: 0.6 })} {...handlers()} />);
+    expect(screen.getByRole("button", { name: "Run on fal" })).toBeDisabled();
+    expect(screen.getByText("Over the $0.25 limit for this demo")).toBeInTheDocument();
+  });
+
+  test("Pollo: editable prompts, exact price, edits are sent", async () => {
+    const h = handlers();
+    render(<ShotCard item={shot()} {...h} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));
+    const run = screen.getByRole("button", { name: "Run on Pollo · $0.13" });
+    const prompt = screen.getByRole("textbox", { name: "Prompt for Hero image" });
+    await userEvent.clear(prompt);
+    await userEvent.type(prompt, "A black cup on slate");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Model for Close-up" }), "gpt-image-2");
+    expect(screen.getByRole("button", { name: "Run on Pollo · $0.12" })).toBe(run);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Aspect for Hero image" }), "16:9");
+    await userEvent.click(run);
+    expect(h.onRunPollo).toHaveBeenCalledWith(expect.objectContaining({ id: "blk_plan" }), [
+      { modelId: "nano-banana-2", prompt: "A black cup on slate", aspect: "16:9" },
+      { modelId: "gpt-image-2", prompt: "The glazed rim", aspect: "1:1" },
+    ]);
+  });
+
+  test("Pollo: an image plus a video is over the cap", async () => {
+    render(<ShotCard item={shot({ steps: [shot().steps[0], { id: "st_v", label: "Spin", prompt: "The cup turns", kind: "video" }] })} {...handlers()} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));
+    expect(screen.getByRole("button", { name: "Run on Pollo · $0.29" })).toBeDisabled();
+    expect(screen.getByText("Over the $0.25 limit for this demo")).toBeInTheDocument();
+  });
+
+  test("Pollo: a step it can't make blocks it, with the reason", async () => {
+    render(<ShotCard item={shot({ steps: [shot().steps[0], { id: "st_m", label: "Music", prompt: "A soft piano", kind: "other" }] })} {...handlers()} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));
+    expect(screen.getByRole("button", { name: /Run on Pollo/ })).toBeDisabled();
+    expect(screen.getByText("Pollo can't make the Music step")).toBeInTheDocument();
+  });
+
+  test("Pollo: an empty prompt blocks it", async () => {
+    render(<ShotCard item={shot()} {...handlers()} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));
+    await userEvent.clear(screen.getByRole("textbox", { name: "Prompt for Hero image" }));
+    expect(screen.getByRole("button", { name: /Run on Pollo/ })).toBeDisabled();
+  });
+
+  test("Cancel, then the card collapses to one line", async () => {
+    const h = handlers();
+    render(<ShotCard item={shot()} {...h} />);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(h.onCancel).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Cancelled/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Run/ })).toBeNull();
+  });
+
+  test("answered cards say where they went", () => {
+    const { rerender } = render(<ShotCard item={shot({ state: "approved" })} {...handlers()} />);
+    expect(screen.getByText(/Sent to fal/)).toBeInTheDocument();
+    rerender(<ShotCard item={shot({ state: "rejected" })} pollo {...handlers()} />);
+    expect(screen.getByText(/Sent to Pollo/)).toBeInTheDocument();
+    rerender(<ShotCard item={shot({ state: "rejected" })} {...handlers()} />);
+    expect(screen.getByText(/Cancelled/)).toBeInTheDocument();
+  });
+
+  test("a failed run says so and can be tried again", async () => {
+    const h = handlers();
+    h.onRunFal.mockRejectedValueOnce(new Error("boom"));
+    render(<ShotCard item={shot()} {...h} />);
+    await userEvent.click(screen.getByRole("button", { name: "Run on fal" }));
+    expect(await screen.findByText("That didn't go through. Try again.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Run on fal" })).toBeEnabled();
+  });
 });

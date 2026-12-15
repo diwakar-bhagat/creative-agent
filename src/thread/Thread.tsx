@@ -9,7 +9,7 @@ import { OperationCard } from "./OperationCard";
 import { PlanCard } from "./PlanCard";
 import { UserMessage } from "./UserMessage";
 
-type InputItem = Extract<ThreadItem, { kind: "question" | "approval" }>;
+type InputItem = Extract<ThreadItem, { kind: "question" | "approval" | "shot" }>;
 
 type Props = {
   items: ThreadItem[];
@@ -79,6 +79,7 @@ export function Thread({ items, onUseInNext, onAction, renderInput, footer, foll
         return <MediaResult item={item} onUseInNext={onUseInNext} buildUp={fresh.current.get(item.id)} />;
       case "question":
       case "approval":
+      case "shot":
         return renderInput?.(item) ?? null;
       case "notice":
         return <ErrorNotice item={item} onAction={onAction} />;

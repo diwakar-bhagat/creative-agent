@@ -1,0 +1,182 @@
+import { useRef, useState } from "react";
+import { MAX_PROMPT, POLLO_MODELS, modelsFor, priceShots, type PolloModelId, type PolloShot } from "../shared/pollo-models";
+import type { ThreadItem } from "../shared/types";
+import { Button } from "../ui/Button";
+import { Segmented } from "../ui/Segmented";
+
+type Item = Extract<ThreadItem, { kind: "shot" }>;
+type Engine = "fal" | "pollo";
+
+type Props = {
+  item: Item;
+  onRunFal: (item: Item) => Promise<void>;
+  onRunPollo: (item: Item, shots: PolloShot[]) => Promise<void>;
+  onCancel: (item: Item) => Promise<void>;
+  /** This shot was sent to Pollo (its fal approval reads as rejected). */
+  pollo?: boolean;
+};
+
+/** Must match SAFETY_CAP_USD on the server, which checks again. */
+const CAP_USD = 0.25;
+const ENGINES = [
+  { value: "fal" as const, label: "fal" },
+  { value: "pollo" as const, label: "Pollo" },
+];
+
+const money = (n: number) => `$${n.toFixed(2)}`;
+const KIND_LABEL = { image: "Image", video: "Video", other: "Other" } as const;
+
+type Draft = { prompt: string; modelId?: PolloModelId; aspect?: string };
+
+function initialDrafts(item: Item): Draft[] {
+  return item.steps.map((s) => {
+    const modelId = s.kind === "other" ? undefined : modelsFor(s.kind)[0];
+    return { prompt: s.prompt.slice(0, MAX_PROMPT), modelId, aspect: modelId ? POLLO_MODELS[modelId].aspects[0] : undefined };
+  });
+}
+
+const field =
+  "rounded-[10px] border border-rule bg-transparent px-2.5 text-[14px] outline-none focus-visible:border-muted";
+
+/** The plan fal wrote, its price, and where to make it. Nothing is spent until Run. */
+export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false }: Props) {
+  const [engine, setEngine] = useState<Engine>("fal");
+  const [drafts, setDrafts] = useState<Draft[]>(() => initialDrafts(item));
+  const [done, setDone] = useState<"fal" | "pollo" | "cancel" | null>(null);
+  const [failed, setFailed] = useState(false);
+  const sending = useRef(false);
+
+  if (done || item.state !== "pending") {
+    const where =
+      done === "fal" || (!done && item.state === "approved")
+        ? "Sent to fal"
+        : done === "pollo" || (!done && pollo)
+          ? "Sent to Pollo"
+          : "Cancelled";
+    return (
+      <p data-kind="shot" className="type-label">
+        {item.title ? `${item.title} · ` : ""}
+        {where}
+      </p>
+    );
+  }
+
+  const blocked = item.steps.find((s) => s.kind === "other");
+  const shots: PolloShot[] = drafts.flatMap((d) =>
+    d.modelId && d.aspect ? [{ modelId: d.modelId, prompt: d.prompt.trim(), aspect: d.aspect }] : [],
+  );
+  const polloPrice = blocked ? 0 : priceShots(shots);
+  const empty = drafts.some((d) => !d.prompt.trim());
+
+  let reason: string | null = null;
+  if (engine === "fal") {
+    if (item.estimateUsd !== undefined && item.estimateUsd > CAP_USD) reason = "Over the $0.25 limit for this demo";
+  } else if (blocked) reason = `Pollo can't make the ${blocked.label} step`;
+  else if (polloPrice > CAP_USD) reason = "Over the $0.25 limit for this demo";
+  else if (empty) reason = "Every step needs a prompt";
+
+  const price =
+    engine === "fal"
+      ? item.estimateUsd !== undefined
+        ? `About ${money(item.estimateUsd)} on fal`
+        : "fal prices it when it runs"
+      : null;
+
+  async function act(kind: "fal" | "pollo" | "cancel") {
+    if (sending.current) return;
+    sending.current = true;
+    setFailed(false);
+    try {
+      if (kind === "fal") await onRunFal(item);
+      else if (kind === "pollo") await onRunPollo(item, shots);
+      else await onCancel(item);
+      setDone(kind);
+    } catch {
+      setFailed(true);
+    } finally {
+      sending.current = false;
+    }
+  }
+
+  const patch = (i: number, p: Partial<Draft>) => setDrafts((ds) => ds.map((d, j) => (j === i ? { ...d, ...p } : d)));
+
+  return (
+    <section data-kind="shot" aria-label={item.title ?? "Shot"} className="enter flex max-w-[640px] flex-col gap-3 rounded-[14px] border border-rule px-4 py-3.5">
+      <h3 className="type-label [overflow-wrap:anywhere]">{item.title ?? "Shot"}</h3>
+      <ol className="flex flex-col gap-3">
+        {item.steps.map((s, i) => {
+          const d = drafts[i];
+          return (
+            <li key={s.id} className="flex min-w-0 flex-col gap-1.5">
+              <p className="flex min-w-0 items-baseline justify-between gap-3">
+                <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{s.label}</span>
+                <span className="type-label shrink-0">{KIND_LABEL[s.kind]}</span>
+              </p>
+              {engine === "fal" || !d.modelId ? (
+                <p className="line-clamp-4 text-muted [overflow-wrap:anywhere]">{s.prompt}</p>
+              ) : (
+                <>
+                  <textarea
+                    aria-label={`Prompt for ${s.label}`}
+                    value={d.prompt}
+                    maxLength={MAX_PROMPT}
+                    rows={3}
+                    onChange={(e) => patch(i, { prompt: e.target.value })}
+                    className={`${field} max-h-[40vh] resize-y py-2 leading-6`}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <select
+                      aria-label={`Model for ${s.label}`}
+                      value={d.modelId}
+                      onChange={(e) => {
+                        const modelId = e.target.value as PolloModelId;
+                        const aspects = POLLO_MODELS[modelId].aspects;
+                        patch(i, { modelId, aspect: d.aspect && aspects.includes(d.aspect) ? d.aspect : aspects[0] });
+                      }}
+                      className={`${field} min-h-11 sm:min-h-9`}
+                    >
+                      {modelsFor(s.kind as "image" | "video").map((id) => (
+                        <option key={id} value={id}>
+                          {POLLO_MODELS[id].label} · {money(POLLO_MODELS[id].priceUsd)}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label={`Aspect for ${s.label}`}
+                      value={d.aspect}
+                      onChange={(e) => patch(i, { aspect: e.target.value })}
+                      className={`${field} min-h-11 font-mono tabular-nums sm:min-h-9`}
+                    >
+                      {POLLO_MODELS[d.modelId].aspects.map((a) => (
+                        <option key={a} value={a}>
+                          {a}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-rule pt-3">
+        <Segmented label="Make it on" options={ENGINES} value={engine} onChange={setEngine} />
+        {price && <span className="type-label tabular-nums">{price}</span>}
+        <span className="ml-auto flex items-center gap-2">
+          <Button tone="plain" onClick={() => void act("cancel")}>
+            Cancel
+          </Button>
+          <Button tone="primary" disabled={!!reason} onClick={() => void act(engine)}>
+            {engine === "fal" ? "Run on fal" : `Run on Pollo · ${money(polloPrice)}`}
+          </Button>
+        </span>
+      </div>
+      {(reason || failed) && (
+        <p role="status" className="text-[14px] text-muted">
+          {failed ? "That didn't go through. Try again." : reason}
+        </p>
+      )}
+    </section>
+  );
+}

@@ -344,7 +344,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   }, [ensure]);
 
   const answer = useCallback(
-    async (item: Extract<ThreadItem, { kind: "question" | "approval" }>, value: AgentAnswer, idempotencyKey: string) => {
+    async (item: Extract<ThreadItem, { kind: "question" | "approval" | "shot" }>, value: AgentAnswer, idempotencyKey: string) => {
       const c = chat.current;
       if (!c) throw new Error("no chat");
       const res = await fetch(`/api/responses/${item.responseId}/answer`, {

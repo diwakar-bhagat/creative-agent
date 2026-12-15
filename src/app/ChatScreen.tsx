@@ -8,6 +8,7 @@ import { StarterPrompts } from "../composer/StarterPrompts";
 import { HistoryRail } from "../rail/HistoryRail";
 import { ApprovalCard } from "../thread/ApprovalCard";
 import { QuestionCard } from "../thread/QuestionCard";
+import { ShotCard } from "../thread/ShotCard";
 import { Thread } from "../thread/Thread";
 import { Toast } from "../ui/Toast";
 import { useBuildUp } from "../ui/useBuildUp";
@@ -93,7 +94,18 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
             onUseInNext={(r) => composer.current?.addArtifact(r)}
             onAction={(a) => (a === "retry" ? void chat.retry() : a === "new-chat" ? navigate("/") : undefined)}
             renderInput={(item) =>
-              item.kind === "question" ? <QuestionCard item={item} onAnswer={chat.answer} /> : <ApprovalCard item={item} onAnswer={chat.answer} />
+              item.kind === "question" ? (
+                <QuestionCard item={item} onAnswer={chat.answer} />
+              ) : item.kind === "shot" ? (
+                <ShotCard
+                  item={item}
+                  onRunFal={(s) => chat.answer(s, { kind: "approval", decision: "approve" }, `fal-${s.inputRequestId}`)}
+                  onCancel={(s) => chat.answer(s, { kind: "approval", decision: "reject" }, `cancel-${s.inputRequestId}`)}
+                  onRunPollo={() => Promise.reject(new Error("Pollo is wired in the next step"))}
+                />
+              ) : (
+                <ApprovalCard item={item} onAnswer={chat.answer} />
+              )
             }
           />
         )}
