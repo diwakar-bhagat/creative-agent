@@ -87,6 +87,32 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   const live = useRef<AbortController | null>(null);
   const responseId = useRef<string | undefined>(undefined);
   const lastSend = useRef<{ text: string; attachments: AttachmentRef[] } | null>(null);
+  const creating = useRef<Promise<{ id: string; token: string }> | null>(null);
+
+  /** The open chat, created on first need (a send or an upload). Parallel callers share one request. */
+  const ensure = useCallback((title: string): Promise<{ id: string; token: string }> => {
+    if (chat.current) return Promise.resolve(chat.current);
+    creating.current ??= (async () => {
+      const res = await fetch("/api/chats", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title }),
+      });
+      if (res.status === 401) {
+        optsRef.current.onUnauthorized?.();
+        throw new CodeError("no-session");
+      }
+      if (!res.ok) throw await codeOf(res);
+      const c = (await res.json()) as { id: string; token: string };
+      chat.current = c;
+      upsertChat({ id: c.id, token: c.token, title, updatedAt: Date.now() });
+      optsRef.current.onCreated?.(c.id);
+      return c;
+    })().finally(() => {
+      creating.current = null;
+    });
+    return creating.current;
+  }, []);
 
   const backoff = () => optsRef.current.backoffMs ?? [1000, 2000, 4000];
 
@@ -212,23 +238,10 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
       const key = `local-${Date.now()}`;
       dispatch({ type: "user", key, text, attachments });
       try {
-        if (!chat.current) {
-          const res = await fetch("/api/chats", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ title: titleOf(text, attachments) }),
-            signal,
-          });
-          if (res.status === 401) return optsRef.current.onUnauthorized?.();
-          if (!res.ok) throw await codeOf(res);
-          const c = (await res.json()) as { id: string; token: string };
-          chat.current = c;
-          upsertChat({ id: c.id, token: c.token, title: titleOf(text, attachments), updatedAt: Date.now() });
-          optsRef.current.onCreated?.(c.id);
-        } else {
-          patchChat(chat.current.id, { updatedAt: Date.now() });
-        }
-        const c = chat.current;
+        const fresh = !chat.current;
+        const c = await ensure(titleOf(text, attachments));
+        if (!fresh) patchChat(c.id, { updatedAt: Date.now() });
+        else if (getChat(c.id)?.title === UPLOAD_TITLE) patchChat(c.id, { title: titleOf(text, attachments) });
         const res = await fetch(`/api/chats/${c.id}/messages`, {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -245,14 +258,20 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
           await reattach(responseId.current, signal);
         } else {
           const code = e instanceof CodeError ? e.code : "network";
+          if (code === "no-session") return;
           dispatch({ type: "notice", notice: ERRORS[code] ?? ERRORS.upstream });
         }
       } finally {
         busy.current = false;
       }
     },
-    [follow, reattach],
+    [ensure, follow, reattach],
   );
+
+  const ensureChat = useCallback(async () => {
+    const c = await ensure(UPLOAD_TITLE);
+    return { chat: c.id, token: c.token };
+  }, [ensure]);
 
   const answer = useCallback(
     async (item: Extract<ThreadItem, { kind: "question" | "approval" }>, value: AgentAnswer, idempotencyKey: string) => {
@@ -319,6 +338,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
     chatId: chat.current?.id,
     chatToken: chat.current?.token,
     send,
+    ensureChat,
     answer,
     stop,
     retry,
@@ -340,6 +360,8 @@ async function codeOf(res: Response): Promise<CodeError> {
     return new CodeError("upstream");
   }
 }
+
+const UPLOAD_TITLE = "New chat";
 
 function titleOf(text: string, attachments: AttachmentRef[]): string {
   const t = text.trim().replace(/\s+/g, " ");

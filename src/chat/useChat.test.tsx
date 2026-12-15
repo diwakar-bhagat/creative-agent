@@ -125,6 +125,27 @@ describe("useChat", () => {
     expect(result.current.items.at(-1)).toMatchObject({ kind: "notice", tone: "error", action: "retry" });
   });
 
+  test("ensureChat creates one chat for parallel uploads, and send reuses it", async () => {
+    const f = mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages")) return sse([snap("r1", [text("a", "x")], "finished")]);
+      return jsonRes({}, 404);
+    });
+    const created = vi.fn();
+    const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0], onCreated: created }));
+    let a!: { chat: string }, b!: { chat: string };
+    await act(async () => {
+      [a, b] = await Promise.all([result.current.ensureChat(), result.current.ensureChat()]);
+    });
+    expect(a.chat).toBe("c1");
+    expect(b.chat).toBe("c1");
+    await act(async () => {
+      await result.current.send("make it", []);
+    });
+    expect(f.mock.calls.filter(([u]) => String(u) === "/api/chats")).toHaveLength(1);
+    expect(created).toHaveBeenCalledTimes(1);
+  });
+
   test("daily limit shows a notice with the demo action", async () => {
     mockFetch((u) => {
       if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
