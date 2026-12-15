@@ -176,6 +176,12 @@ describe("shot card", () => {
     expect(screen.queryByRole("button", { name: /Run/ })).toBeNull();
   });
 
+  test("a card sent to Pollo stays closed even if fal's plan still waits", () => {
+    render(<ShotCard item={shot({ state: "pending" })} pollo {...handlers()} />);
+    expect(screen.getByText(/Sent to Pollo/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Run/ })).toBeNull();
+  });
+
   test("answered cards say where they went", () => {
     const { rerender } = render(<ShotCard item={shot({ state: "approved" })} {...handlers()} />);
     expect(screen.getByText(/Sent to fal/)).toBeInTheDocument();

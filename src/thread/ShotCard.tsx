@@ -46,9 +46,10 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false }
   const [failed, setFailed] = useState(false);
   const sending = useRef(false);
 
-  if (done || item.state !== "pending") {
+  // Sent to Pollo closes the card for good, even if turning down fal's plan didn't go through.
+  if (done || item.state !== "pending" || pollo) {
     const where =
-      done === "fal" || (!done && item.state === "approved")
+      done === "fal" || (!done && !pollo && item.state === "approved")
         ? "Sent to fal"
         : done === "pollo" || (!done && pollo)
           ? "Sent to Pollo"
