@@ -156,7 +156,7 @@ describe("shot card", () => {
   test("Pollo: a step it can't make blocks it, with the reason", async () => {
     render(<ShotCard item={shot({ steps: [shot().steps[0], { id: "st_m", label: "Music", prompt: "A soft piano", kind: "other" }] })} {...handlers()} />);
     await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));
-    expect(screen.getByRole("button", { name: /Run on Pollo/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Run on Pollo" })).toBeDisabled();
     expect(screen.getByText("Pollo can't make the Music step")).toBeInTheDocument();
   });
 

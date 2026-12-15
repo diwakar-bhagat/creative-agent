@@ -168,7 +168,7 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false }
             Cancel
           </Button>
           <Button tone="primary" disabled={!!reason} onClick={() => void act(engine)}>
-            {engine === "fal" ? "Run on fal" : `Run on Pollo · ${money(polloPrice)}`}
+            {engine === "fal" ? "Run on fal" : blocked ? "Run on Pollo" : `Run on Pollo · ${money(polloPrice)}`}
           </Button>
         </span>
       </div>
