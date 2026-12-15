@@ -1,0 +1,355 @@
+/**
+ * One open chat: loads it, sends, re-attaches, answers, stops.
+ * Every snapshot replaces its response's items; nothing is appended.
+ */
+import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { COPY, type AgentAnswer, type AgentPhase, type AttachmentRef, type StreamEvent, type ThreadItem } from "../shared/types";
+import { getChat, patchChat, upsertChat } from "./history";
+import { readSse } from "./sse";
+
+type End = "finished" | "waiting" | "detached" | "error";
+type UserItem = Extract<ThreadItem, { kind: "user" }>;
+type Notice = Extract<ThreadItem, { kind: "notice" }>;
+export type Turn = { key: string; responseId?: string; user: UserItem; items: ThreadItem[] };
+export type ChatStatus = "idle" | "running" | "waiting" | "error";
+
+export type ChatState = { turns: Turn[]; status: ChatStatus; spentUsd: number; notice?: Notice; loading: boolean };
+export const initialChat: ChatState = { turns: [], status: "idle", spentUsd: 0, loading: false };
+
+export type ChatAction =
+  | { type: "reset" }
+  | { type: "loading" }
+  | { type: "load"; turns: Turn[]; spentUsd: number }
+  | { type: "user"; key: string; text: string; attachments: AttachmentRef[] }
+  | { type: "event"; event: StreamEvent }
+  | { type: "status"; status: ChatStatus }
+  | { type: "notice"; notice: Notice };
+
+const statusOf = (phase: AgentPhase): ChatStatus =>
+  phase === "finished" ? "idle" : phase === "waiting_for_input" ? "waiting" : "running";
+
+export function chatReducer(s: ChatState, a: ChatAction): ChatState {
+  switch (a.type) {
+    case "reset":
+      return initialChat;
+    case "loading":
+      return { ...initialChat, loading: true };
+    case "load":
+      return { ...s, turns: a.turns, spentUsd: a.spentUsd, loading: false, notice: undefined };
+    case "user":
+      return {
+        ...s,
+        status: "running",
+        notice: undefined,
+        turns: [...s.turns, { key: a.key, user: { kind: "user", id: `${a.key}:user`, text: a.text, attachments: a.attachments }, items: [] }],
+      };
+    case "event": {
+      const e = a.event;
+      if (e.type !== "snapshot") return s;
+      let i = s.turns.findIndex((t) => t.responseId === e.responseId);
+      if (i < 0) i = s.turns.findLastIndex((t) => !t.responseId);
+      if (i < 0) return s;
+      const turns = s.turns.slice();
+      turns[i] = { ...turns[i], responseId: e.responseId, items: e.items };
+      return { ...s, turns, status: statusOf(e.phase), notice: undefined };
+    }
+    case "status":
+      return { ...s, status: a.status };
+    case "notice":
+      return { ...s, status: "error", notice: a.notice };
+  }
+}
+
+export type UseChatOptions = {
+  onCreated?: (id: string) => void;
+  onUnauthorized?: () => void;
+  onMissing?: () => void;
+  backoffMs?: number[];
+};
+
+const notice = (text: string, action?: Notice["action"]): Notice => ({ kind: "notice", id: `client:${Date.now()}`, tone: "error", text, action });
+
+const ERRORS: Record<string, Notice> = {
+  "daily-limit": notice("You've used today's 5 runs. Come back tomorrow, or watch the demo chat.", "demo"),
+  busy: notice("Another message is still running. Wait for it to finish, or stop it first."),
+  "out-of-credit": notice(COPY.outOfCredit, "demo"),
+  "agent-key": notice("The agent isn't available right now. Try the demo chat.", "demo"),
+  network: notice("The connection dropped. Your request may still be running.", "retry"),
+  upstream: notice("The agent didn't answer. Try again in a moment.", "retry"),
+};
+
+export function useChat(chatId?: string, opts: UseChatOptions = {}) {
+  const [state, dispatch] = useReducer(chatReducer, initialChat);
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
+  const chat = useRef<{ id: string; token: string } | null>(null);
+  const busy = useRef(false);
+  const live = useRef<AbortController | null>(null);
+  const responseId = useRef<string | undefined>(undefined);
+  const lastSend = useRef<{ text: string; attachments: AttachmentRef[] } | null>(null);
+
+  const backoff = () => optsRef.current.backoffMs ?? [1000, 2000, 4000];
+
+  /** Reads one SSE response. Returns how the stream ended. */
+  const follow = useCallback(async (res: Response, signal: AbortSignal): Promise<End> => {
+    const r: { end: End } = { end: "detached" };
+    await readSse(
+      res,
+      (e) => {
+        if (e.type === "snapshot") {
+          if (responseId.current !== e.responseId) {
+            responseId.current = e.responseId;
+            if (chat.current) patchChat(chat.current.id, { activeResponseId: e.responseId, updatedAt: Date.now() });
+          }
+          r.end = e.phase === "finished" ? "finished" : e.phase === "waiting_for_input" ? "waiting" : "detached";
+        } else if (e.type === "detached") {
+          r.end = "detached";
+        } else if (e.type === "error") {
+          r.end = "error";
+          dispatch({ type: "notice", notice: ERRORS[e.code] ?? ERRORS.upstream });
+        }
+        dispatch({ type: "event", event: e });
+      },
+      signal,
+    );
+    if (r.end === "finished" && chat.current) patchChat(chat.current.id, { activeResponseId: undefined });
+    return r.end;
+  }, []);
+
+  /** Re-attach to a running response, with backoff. Never starts a new run. */
+  const reattach = useCallback(
+    async (rid: string, signal: AbortSignal): Promise<void> => {
+      const c = chat.current;
+      if (!c) return;
+      const delays = backoff();
+      let failures = 0;
+      while (!signal.aborted) {
+        if (failures >= delays.length) {
+          dispatch({ type: "notice", notice: ERRORS.network });
+          return;
+        }
+        await wait(failures === 0 ? 0 : delays[failures - 1], signal);
+        if (signal.aborted) return;
+        try {
+          const res = await fetch(`/api/responses/${rid}/stream?chat=${c.id}&token=${encodeURIComponent(c.token)}`, { signal });
+          if (res.status === 401) return optsRef.current.onUnauthorized?.();
+          if (res.status === 404) {
+            patchChat(c.id, { activeResponseId: undefined });
+            dispatch({ type: "status", status: "idle" });
+            return;
+          }
+          if (!res.ok) throw new Error(String(res.status));
+          const end = await follow(res, signal);
+          if (end !== "detached") return;
+          failures = 0;
+          await wait(delays[0], signal);
+        } catch {
+          if (signal.aborted) return;
+          failures++;
+          await wait(delays[failures - 1] ?? 0, signal);
+        }
+      }
+    },
+    [follow],
+  );
+
+  const begin = () => {
+    live.current?.abort();
+    const ac = new AbortController();
+    live.current = ac;
+    return ac.signal;
+  };
+
+  // Load an existing chat, and re-attach to anything still running.
+  useEffect(() => {
+    live.current?.abort();
+    responseId.current = undefined;
+    busy.current = false;
+    if (!chatId) {
+      chat.current = null;
+      dispatch({ type: "reset" });
+      return;
+    }
+    const meta = getChat(chatId);
+    if (!meta) {
+      optsRef.current.onMissing?.();
+      return;
+    }
+    if (chat.current?.id === chatId) return; // just created here; state is already live
+    chat.current = { id: meta.id, token: meta.token };
+    const signal = begin();
+    dispatch({ type: "loading" });
+    (async () => {
+      try {
+        const res = await fetch(`/api/chats/${chatId}?token=${encodeURIComponent(meta.token)}`, { signal });
+        if (res.status === 401) return optsRef.current.onUnauthorized?.();
+        if (res.status === 404) return optsRef.current.onMissing?.();
+        if (!res.ok) throw new Error(String(res.status));
+        const data = (await res.json()) as { turns: (Omit<Turn, "key"> & { responseId: string })[]; activeResponseId?: string; spentUsd: number };
+        dispatch({ type: "load", turns: data.turns.map((t) => ({ ...t, key: t.responseId })), spentUsd: data.spentUsd });
+        const rid = data.activeResponseId ?? meta.activeResponseId;
+        if (rid) {
+          responseId.current = rid;
+          dispatch({ type: "status", status: "running" });
+          await reattach(rid, signal);
+        } else if (meta.activeResponseId) {
+          patchChat(chatId, { activeResponseId: undefined });
+        }
+      } catch {
+        if (!signal.aborted) dispatch({ type: "notice", notice: { ...ERRORS.upstream, text: "This chat didn't load. Try again." } });
+      }
+    })();
+    return () => live.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatId]);
+
+  const send = useCallback(
+    async (text: string, attachments: AttachmentRef[]) => {
+      if (busy.current || (!text.trim() && attachments.length === 0)) return;
+      busy.current = true;
+      lastSend.current = { text, attachments };
+      const signal = begin();
+      const key = `local-${Date.now()}`;
+      dispatch({ type: "user", key, text, attachments });
+      try {
+        if (!chat.current) {
+          const res = await fetch("/api/chats", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ title: titleOf(text, attachments) }),
+            signal,
+          });
+          if (res.status === 401) return optsRef.current.onUnauthorized?.();
+          if (!res.ok) throw await codeOf(res);
+          const c = (await res.json()) as { id: string; token: string };
+          chat.current = c;
+          upsertChat({ id: c.id, token: c.token, title: titleOf(text, attachments), updatedAt: Date.now() });
+          optsRef.current.onCreated?.(c.id);
+        } else {
+          patchChat(chat.current.id, { updatedAt: Date.now() });
+        }
+        const c = chat.current;
+        const res = await fetch(`/api/chats/${c.id}/messages`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ token: c.token, text, attachments }),
+          signal,
+        });
+        if (res.status === 401) return optsRef.current.onUnauthorized?.();
+        if (!res.ok) throw await codeOf(res);
+        const end = await follow(res, signal);
+        if (end === "detached" && responseId.current) await reattach(responseId.current, signal);
+      } catch (e) {
+        if (signal.aborted) return;
+        if (responseId.current && e instanceof TypeError) {
+          await reattach(responseId.current, signal);
+        } else {
+          const code = e instanceof CodeError ? e.code : "network";
+          dispatch({ type: "notice", notice: ERRORS[code] ?? ERRORS.upstream });
+        }
+      } finally {
+        busy.current = false;
+      }
+    },
+    [follow, reattach],
+  );
+
+  const answer = useCallback(
+    async (item: Extract<ThreadItem, { kind: "question" | "approval" }>, value: AgentAnswer, idempotencyKey: string) => {
+      const c = chat.current;
+      if (!c) throw new Error("no chat");
+      const res = await fetch(`/api/responses/${item.responseId}/answer`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ chat: c.id, token: c.token, inputRequestId: item.inputRequestId, answer: value, idempotencyKey }),
+      });
+      if (res.status === 401) return optsRef.current.onUnauthorized?.();
+      if (!res.ok) throw await codeOf(res);
+      responseId.current = item.responseId;
+      patchChat(c.id, { activeResponseId: item.responseId, updatedAt: Date.now() });
+      dispatch({ type: "status", status: "running" });
+      void reattach(item.responseId, begin());
+    },
+    [reattach],
+  );
+
+  const stop = useCallback(async () => {
+    const c = chat.current;
+    const rid = responseId.current;
+    if (!c || !rid) return;
+    await fetch(`/api/responses/${rid}/cancel`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat: c.id, token: c.token }),
+    }).catch(() => {});
+  }, []);
+
+  /** For a dropped connection: re-attach. For a failed run: send the last message again. */
+  const retry = useCallback(async () => {
+    const rid = responseId.current;
+    const lastTurn = state.turns.at(-1);
+    const failed = lastTurn?.items.some((i) => i.kind === "notice" && i.action === "retry");
+    if (rid && !failed && state.notice) {
+      dispatch({ type: "status", status: "running" });
+      await reattach(rid, begin());
+    } else if (lastSend.current ?? lastTurn) {
+      const again = lastSend.current ?? { text: lastTurn!.user.text, attachments: lastTurn!.user.attachments };
+      await send(again.text, again.attachments);
+    }
+  }, [reattach, send, state.notice, state.turns]);
+
+  const startNew = useCallback(() => {
+    live.current?.abort();
+    chat.current = null;
+    responseId.current = undefined;
+    busy.current = false;
+    dispatch({ type: "reset" });
+  }, []);
+
+  const items = useMemo(() => {
+    const flat = state.turns.flatMap((t) => [t.user as ThreadItem, ...t.items]);
+    return state.notice ? [...flat, state.notice] : flat;
+  }, [state.turns, state.notice]);
+
+  return {
+    items,
+    status: state.status,
+    loading: state.loading,
+    spentUsd: state.spentUsd,
+    chatId: chat.current?.id,
+    chatToken: chat.current?.token,
+    send,
+    answer,
+    stop,
+    retry,
+    startNew,
+  };
+}
+
+class CodeError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+async function codeOf(res: Response): Promise<CodeError> {
+  try {
+    const b = (await res.json()) as { code?: string };
+    return new CodeError(b.code ?? "upstream");
+  } catch {
+    return new CodeError("upstream");
+  }
+}
+
+function titleOf(text: string, attachments: AttachmentRef[]): string {
+  const t = text.trim().replace(/\s+/g, " ");
+  return (t || (attachments.length ? "Edit an upload" : "New chat")).slice(0, 60);
+}
+
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => (clearTimeout(t), resolve()), { once: true });
+  });
+}

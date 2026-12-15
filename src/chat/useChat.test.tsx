@@ -1,0 +1,141 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { chatReducer, initialChat, useChat } from "./useChat";
+import { getChat, upsertChat } from "./history";
+import type { StreamEvent, ThreadItem } from "../shared/types";
+
+const snap = (responseId: string, items: ThreadItem[], phase: "running" | "finished" = "running"): StreamEvent => ({
+  type: "snapshot",
+  responseId,
+  items,
+  phase,
+  status: phase === "finished" ? "completed" : "in_progress",
+});
+const text = (id: string, t: string): ThreadItem => ({ kind: "text", id, text: t });
+
+function sse(events: StreamEvent[], hang = false): Response {
+  const enc = new TextEncoder();
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      start(c) {
+        events.forEach((e) => c.enqueue(enc.encode(`data: ${JSON.stringify(e)}\n\n`)));
+        if (!hang) c.close();
+      },
+    }),
+    { headers: { "content-type": "text/event-stream" } },
+  );
+}
+const jsonRes = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
+
+type Route = (url: string, init?: RequestInit) => Response | Promise<Response>;
+function mockFetch(route: Route) {
+  const f = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => route(String(input), init));
+  vi.stubGlobal("fetch", f);
+  return f;
+}
+const calls = (f: ReturnType<typeof mockFetch>, part: string, method?: string) =>
+  f.mock.calls.filter(([u, i]) => String(u).includes(part) && (!method || (i?.method ?? "GET") === method));
+
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllGlobals());
+
+describe("chatReducer", () => {
+  test("snapshot replaces same-response items", () => {
+    let s = chatReducer(initialChat, { type: "user", key: "k1", text: "first", attachments: [] });
+    s = chatReducer(s, { type: "event", event: snap("r1", [text("a", "one")]) });
+    s = chatReducer(s, { type: "event", event: snap("r1", [text("a", "one"), text("b", "two")]) });
+    expect(s.turns).toHaveLength(1);
+    expect(s.turns[0].items.map((i) => i.id)).toEqual(["a", "b"]);
+    s = chatReducer(s, { type: "event", event: snap("r1", [text("a", "one"), text("b", "two")], "finished") });
+    s = chatReducer(s, { type: "user", key: "k2", text: "second", attachments: [] });
+    s = chatReducer(s, { type: "event", event: snap("r2", [text("c", "three")]) });
+    expect(s.turns[0].items.map((i) => i.id)).toEqual(["a", "b"]);
+    expect(s.turns[1].items.map((i) => i.id)).toEqual(["c"]);
+    expect(s.turns[0].user).toMatchObject({ kind: "user", text: "first" });
+  });
+});
+
+describe("useChat", () => {
+  test("send while running is ignored", async () => {
+    const f = mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages")) return sse([snap("r1", [text("a", "x")])], true);
+      return jsonRes({}, 404);
+    });
+    const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0] }));
+    await act(async () => {
+      void result.current.send("a cup", []);
+      void result.current.send("a cup", []);
+    });
+    await waitFor(() => expect(result.current.status).toBe("running"));
+    await act(async () => {
+      await result.current.send("again", []);
+    });
+    expect(calls(f, "/messages", "POST")).toHaveLength(1);
+    expect(f.mock.calls.filter(([u]) => String(u) === "/api/chats")).toHaveLength(1);
+    expect(getChat("c1")).toMatchObject({ title: "a cup", activeResponseId: "r1" });
+  });
+
+  test("reattaches with stored responseId, never re-POSTs", async () => {
+    upsertChat({ id: "c1", token: "t1", title: "x", updatedAt: 1, activeResponseId: "r1" });
+    const f = mockFetch((u) => {
+      if (u.startsWith("/api/chats/c1?")) return jsonRes({ turns: [{ responseId: "r1", user: { kind: "user", id: "u", text: "hi", attachments: [] }, items: [] }], activeResponseId: "r1", spentUsd: 0.42 });
+      if (u.startsWith("/api/responses/r1/stream")) return sse([snap("r1", [text("a", "done")], "finished")]);
+      return jsonRes({}, 404);
+    });
+    const { result } = renderHook(() => useChat("c1", { backoffMs: [0, 0, 0] }));
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    await waitFor(() => expect(result.current.items.some((i) => i.id === "a")).toBe(true));
+    expect(calls(f, "/messages")).toHaveLength(0);
+    expect(calls(f, "/api/responses/r1/stream").length).toBeGreaterThanOrEqual(1);
+    expect(String(calls(f, "/api/responses/r1/stream")[0][0])).toContain("chat=c1&token=t1");
+    expect(result.current.spentUsd).toBe(0.42);
+    expect(getChat("c1")?.activeResponseId).toBeUndefined();
+  });
+
+  test("detached event triggers reattach", async () => {
+    const f = mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages")) return sse([snap("r1", [text("a", "1")]), { type: "detached", responseId: "r1" }]);
+      if (u.startsWith("/api/responses/r1/stream")) return sse([snap("r1", [text("a", "1"), text("b", "2")], "finished")]);
+      return jsonRes({}, 404);
+    });
+    const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0] }));
+    await act(async () => {
+      await result.current.send("video", []);
+    });
+    await waitFor(() => expect(result.current.status).toBe("idle"));
+    expect(calls(f, "/api/responses/r1/stream")).toHaveLength(1);
+    expect(result.current.items.map((i) => i.id)).toContain("b");
+  });
+
+  test("three failed reattaches yield retry notice", async () => {
+    const f = mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages")) return sse([snap("r1", [text("a", "1")]), { type: "detached", responseId: "r1" }]);
+      if (u.startsWith("/api/responses/r1/stream")) throw new TypeError("network");
+      return jsonRes({}, 404);
+    });
+    const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0] }));
+    await act(async () => {
+      await result.current.send("video", []);
+    });
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(calls(f, "/api/responses/r1/stream")).toHaveLength(3);
+    expect(result.current.items.at(-1)).toMatchObject({ kind: "notice", tone: "error", action: "retry" });
+  });
+
+  test("daily limit shows a notice with the demo action", async () => {
+    mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages")) return jsonRes({ code: "daily-limit" }, 429);
+      return jsonRes({}, 404);
+    });
+    const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0] }));
+    await act(async () => {
+      await result.current.send("a cup", []);
+    });
+    expect(result.current.status).toBe("error");
+    expect(result.current.items.at(-1)).toMatchObject({ kind: "notice", action: "demo" });
+  });
+});
