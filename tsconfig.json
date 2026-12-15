@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
-    "allowImportingTsExtensions": false,
+    "allowImportingTsExtensions": true,
     "types": ["node", "vite/client", "@testing-library/jest-dom"]
   },
   "include": ["src", "api", "scripts", "vite.config.ts", "vitest.config.ts", "dev"]

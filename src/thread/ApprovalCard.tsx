@@ -35,7 +35,7 @@ export function ApprovalCard({ item, onAnswer }: { item: Item; onAnswer: OnAnswe
   }
 
   return (
-    <section data-kind="approval" className="enter flex max-w-[640px] flex-col gap-3 rounded-[10px] border border-rule px-4 py-3.5">
+    <section data-kind="approval" className="enter flex max-w-[640px] flex-col gap-3 rounded-[14px] border border-rule px-4 py-3.5">
       <p>{item.summary}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button tone="primary" onClick={() => void decide("approve")}>

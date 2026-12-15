@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ThinkingOrb } from "thinking-orbs";
 import type { ThreadItem } from "../shared/types";
 
 type Item = Extract<ThreadItem, { kind: "activity" }>;
@@ -14,8 +15,21 @@ export function ActivityLine({ item }: { item: Item }) {
         onClick={() => setOpen((o) => !o)}
         className="-mx-1 inline-flex min-h-11 items-center gap-2 rounded-[6px] px-1 hover:text-fg sm:min-h-7"
       >
-        {item.status === "running" ? <span aria-hidden className="pulse size-1.5 rounded-full bg-accent" /> : <Caret open={open} />}
-        <span>{`${item.label}${secs}`}</span>
+        {item.status === "running" ? (
+          <>
+            <span aria-hidden className="-my-1 inline-flex size-5 items-center justify-center">
+              <ThinkingOrb state="working" size={20} />
+            </span>
+            <span className="t-shimmer" data-text={item.label}>
+              {item.label}
+            </span>
+          </>
+        ) : (
+          <>
+            <Caret open={open} />
+            <span>{`${item.label}${secs}`}</span>
+          </>
+        )}
       </button>
       {open && (
         <ol className="mt-1 flex flex-col gap-0.5 border-l border-rule pl-3">

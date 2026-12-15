@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { BorderBeam } from "border-beam";
 import { COPY, type AttachmentRef } from "../shared/types";
 import { overLimit, uploadKind } from "../shared/limits";
 import { UploadError, uploadFile } from "../chat/upload";
@@ -140,6 +141,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
   }
 
   return (
+    <BorderBeam active={running} colorVariant="mono" theme="auto" strength={0.8} className="rounded-[18px]">
     <form
       onSubmit={(e) => {
         e.preventDefault();
@@ -157,7 +159,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
         setDragging(false);
         void addFiles(Array.from(e.dataTransfer.files));
       }}
-      className={`flex flex-col gap-2 rounded-[12px] border bg-bg p-2 transition-colors duration-150 ${dragging ? "border-accent" : "border-rule focus-within:border-muted"}`}
+      aria-busy={running}
+      className={`flex flex-col gap-1 rounded-[18px] border bg-raised p-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-colors duration-150 ${dragging ? "border-fg" : "border-rule focus-within:border-muted/60"}`}
     >
       {items.length > 0 && (
         <ul className="flex flex-wrap gap-2 px-1 pt-1">
@@ -210,23 +213,35 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
         <button
           type="button"
           onClick={() => picker.current?.click()}
-          className="press inline-flex min-h-11 items-center gap-1.5 rounded-[8px] px-2.5 text-[14px] text-muted hover:text-fg sm:min-h-9"
+          aria-label="Attach"
+          className="press inline-flex size-11 items-center justify-center rounded-full border border-rule text-muted hover:bg-surface hover:text-fg sm:size-9"
         >
           <svg aria-hidden width="14" height="14" viewBox="0 0 14 14">
-            <path d="M7 2v10M2 7h10" stroke="currentColor" strokeWidth="1.4" />
+            <path d="M7 2v10M2 7h10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
-          Attach
         </button>
-        {running ? (
-          <button type="button" onClick={onStop} className="press inline-flex min-h-11 items-center rounded-[8px] border border-rule px-4 text-[14px] font-medium hover:bg-surface sm:min-h-9">
-            Stop
-          </button>
-        ) : (
-          <button type="submit" disabled={!canSend} className="press inline-flex min-h-11 items-center rounded-[8px] bg-accent px-4 text-[14px] font-medium text-white disabled:opacity-40 sm:min-h-9">
-            Send
-          </button>
-        )}
+        <button
+          type={running ? "button" : "submit"}
+          onClick={running ? onStop : undefined}
+          disabled={!running && !canSend}
+          aria-label={running ? "Stop" : "Send"}
+          className="press inline-flex size-11 items-center justify-center rounded-full bg-accent text-on-accent disabled:bg-surface disabled:text-muted sm:size-9"
+        >
+          <span className="t-icon-swap" data-state={running ? "b" : "a"} aria-hidden>
+            <span className="t-icon" data-icon="a">
+              <svg width="16" height="16" viewBox="0 0 16 16">
+                <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+            <span className="t-icon" data-icon="b">
+              <svg width="16" height="16" viewBox="0 0 16 16">
+                <rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" />
+              </svg>
+            </span>
+          </span>
+        </button>
       </div>
     </form>
+    </BorderBeam>
   );
 });

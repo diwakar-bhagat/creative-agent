@@ -1,36 +1,49 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "./styles/transitions.css";
 
+/* Neutral greys, no brand hue: the work (images, video) brings the colour.
+   Direction taken from transitions.dev: near-black page, white type, Inter, pill buttons. */
 @theme {
   --color-bg: var(--bg);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-rule: var(--rule);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-surface: var(--surface);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-raised: var(--raised);
+  --color-danger: var(--danger);
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --radius-card: 10px;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --radius-card: 14px;
+  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 :root {
-  --bg: #f6f6ef;
-  --fg: #1a1a17;
-  --muted: #6b6b63;
-  --rule: #dcdcd2;
-  --accent: #c2410c;
-  --surface: #efefe6;
+  --bg: #ffffff;
+  --fg: #0d0d0d;
+  --muted: #6f6f6f;
+  --rule: #e8e8e8;
+  --accent: #0d0d0d;
+  --on-accent: #ffffff;
+  --surface: #f5f5f5;
+  --raised: #ffffff;
+  --danger: #d4343a;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0c0d0e;
-    --fg: #e6e6e1;
-    --muted: #8c8c86;
-    --rule: #24262a;
-    --accent: #f28c4b;
-    --surface: #141517;
+    --bg: #121212;
+    --fg: #f5f5f5;
+    --muted: #8f8f8f;
+    --rule: #262626;
+    --accent: #f5f5f5;
+    --on-accent: #121212;
+    --surface: #1a1a1a;
+    --raised: #1c1c1c;
+    --danger: #f2555a;
   }
 }
 
@@ -46,13 +59,26 @@ body {
   font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.6;
+  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* Headings: medium weight, slightly tight, as display type should be. */
+h1,
+h2 {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* In the base layer, so a component's own outline-none (the composer's textarea, whose card
+   shows focus instead) can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--fg) 55%, transparent);
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -67,24 +93,15 @@ body {
 /* Press feedback: buttons answer the pointer (emil-design-eng). */
 .press {
   transition:
-    transform 160ms var(--ease-out),
+    transform 160ms var(--ease-ui),
     background-color 150ms ease,
+    border-color 150ms ease,
     color 150ms ease;
 }
 .press:active:not(:disabled) {
   transform: scale(0.97);
 }
 
-/* A result develops from a blur once its pixels arrive (≈250ms, ease-out). */
-.develop {
-  transition:
-    filter 250ms var(--ease-out),
-    opacity 250ms var(--ease-out);
-}
-.develop[data-loaded="false"] {
-  filter: blur(12px);
-  opacity: 0.6;
-}
 
 /* Running dot: slow, linear, constant. */
 .pulse {
@@ -109,26 +126,17 @@ body {
 }
 
 .fade-in {
-  animation: fade-in 200ms var(--ease-out);
-}
-.pop-in {
-  animation: pop-in 220ms var(--ease-out);
+  animation: fade-in 200ms var(--ease-ui);
 }
 @keyframes fade-in {
   from {
     opacity: 0;
   }
 }
-@keyframes pop-in {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-}
 
 /* Entrances for new cards in the thread. */
 .enter {
-  animation: enter 200ms var(--ease-out);
+  animation: enter 200ms var(--ease-ui);
 }
 @keyframes enter {
   from {

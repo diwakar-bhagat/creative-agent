@@ -51,7 +51,7 @@ export function HistoryRail({ activeId, spentUsd, mode, onNavigate }: Props) {
                       className="flex min-h-11 items-center gap-2 rounded-[8px] px-2 text-[14px] text-muted hover:bg-surface hover:text-fg aria-[current=page]:bg-surface aria-[current=page]:text-fg sm:min-h-8"
                     >
                       <span className="min-w-0 flex-1 truncate">{c.title}</span>
-                      {c.activeResponseId && <span aria-label="running" className="pulse size-1.5 shrink-0 rounded-full bg-accent" />}
+                      {c.activeResponseId && <span aria-label="running" className="pulse size-1.5 shrink-0 rounded-full bg-fg" />}
                     </Link>
                   </li>
                 ))}

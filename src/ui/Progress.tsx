@@ -12,11 +12,11 @@ export function Progress({ value, label }: { value?: number; label: string }) {
     >
       {known ? (
         <div
-          className="h-full origin-left rounded-full bg-accent transition-transform duration-300 ease-[var(--ease-out)]"
+          className="h-full origin-left rounded-full bg-fg transition-transform duration-300 ease-[var(--ease-ui)]"
           style={{ transform: `scaleX(${Math.max(0.02, value! / 100)})` }}
         />
       ) : (
-        <div className="indeterminate absolute inset-y-0 w-1/3 rounded-full bg-accent" />
+        <div className="indeterminate absolute inset-y-0 w-1/3 rounded-full bg-fg" />
       )}
     </div>
   );

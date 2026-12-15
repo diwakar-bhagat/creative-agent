@@ -58,7 +58,7 @@ export function QuestionCard({ item, onAnswer }: { item: Item; onAnswer: OnAnswe
   }
 
   return (
-    <section data-kind="question" className="enter flex max-w-[640px] flex-col gap-4 rounded-[10px] border border-rule px-4 py-3.5">
+    <section data-kind="question" className="enter flex max-w-[640px] flex-col gap-4 rounded-[14px] border border-rule px-4 py-3.5">
       {item.prompt && <p className="font-mono text-[13px] text-muted">{item.prompt}</p>}
       {item.questions.map((q) => (
         <fieldset key={q.id} className="flex flex-col gap-2">

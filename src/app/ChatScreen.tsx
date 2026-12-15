@@ -8,6 +8,8 @@ import { HistoryRail } from "../rail/HistoryRail";
 import { ApprovalCard } from "../thread/ApprovalCard";
 import { QuestionCard } from "../thread/QuestionCard";
 import { Thread } from "../thread/Thread";
+import { Toast } from "../ui/Toast";
+import { useShown } from "../ui/useShown";
 
 export const MISSING_CHAT = "That chat isn't in this browser.";
 
@@ -68,19 +70,12 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
           </button>
         </header>
 
-        {toast && (
-          <div role="status" className="fade-in absolute top-14 left-1/2 z-30 -translate-x-1/2 rounded-[8px] border border-rule bg-bg px-3 py-2 text-[14px] md:top-4">
-            {toast}
-          </div>
-        )}
+        <Toast text={toast} />
 
         {empty ? (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto flex min-h-full w-full max-w-[720px] flex-col justify-end gap-4 px-4 pt-10 pb-4 sm:px-6">
-              <div className="flex flex-col gap-1">
-                <h1 className="text-[20px] leading-tight font-medium">What should we make?</h1>
-                <p className="text-muted">Describe an image or a short video in plain words, or start from one of these.</p>
-              </div>
+              <EmptyHeading />
               <StarterPrompts
                 onPick={(s) => {
                   composer.current?.fill(s.text);
@@ -104,6 +99,17 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
           <Composer ref={composer} status={chat.status} onSend={(t, a) => void chat.send(t, a)} onStop={() => void chat.stop()} uploadContext={uploadContext} />
         </div>
       </main>
+    </div>
+  );
+}
+
+/** The empty chat's heading and line, rising in one after the other (transitions.dev texts reveal). */
+function EmptyHeading() {
+  const shown = useShown();
+  return (
+    <div className={`t-stagger flex flex-col gap-1.5 ${shown ? "is-shown" : ""}`}>
+      <h1 className="t-stagger-line text-[28px] leading-[1.15] sm:text-[32px]">What should we make?</h1>
+      <p className="t-stagger-line t-stagger-line--2 text-muted">Describe an image or a short video in plain words, or start from one of these.</p>
     </div>
   );
 }

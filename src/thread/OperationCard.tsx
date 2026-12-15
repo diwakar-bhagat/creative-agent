@@ -26,7 +26,7 @@ export function OperationCard({ item }: { item: Item }) {
       data-kind="operation"
       layoutId={item.id}
       transition={MORPH}
-      className="flex max-w-[640px] flex-col gap-2.5 rounded-[10px] border border-rule px-4 py-3"
+      className="flex max-w-[640px] flex-col gap-2.5 rounded-[14px] border border-rule px-4 py-3"
     >
       <div className="flex items-baseline justify-between gap-3 font-mono text-[13px] text-muted">
         <span className="truncate">{meta}</span>

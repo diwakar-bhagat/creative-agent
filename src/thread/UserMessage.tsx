@@ -19,7 +19,7 @@ export function UserMessage({ item }: { item: Item }) {
         </div>
       )}
       {item.text && (
-        <p className="max-w-[85%] rounded-[10px] bg-surface px-3.5 py-2 break-words whitespace-pre-wrap">{item.text}</p>
+        <p className="max-w-[85%] rounded-[14px] bg-surface px-3.5 py-2 break-words whitespace-pre-wrap">{item.text}</p>
       )}
     </div>
   );

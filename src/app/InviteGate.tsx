@@ -32,7 +32,7 @@ export function InviteGate() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[400px] flex-col justify-center gap-8 px-5 py-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[22px] leading-tight font-medium">Creative agent</h1>
+        <h1 className="text-[32px] leading-[1.1]">Creative agent</h1>
         <p className="text-muted">Describe an image or video, and an agent on fal makes it. Enter your invite code to start.</p>
       </div>
       <form onSubmit={submit} noValidate className="flex flex-col gap-2">
@@ -49,10 +49,10 @@ export function InviteGate() {
           autoFocus
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "invite-error" : undefined}
-          className="min-h-11 rounded-[8px] border border-rule bg-transparent px-3 font-mono text-[16px] outline-none focus:border-muted aria-[invalid=true]:border-accent"
+          className="min-h-12 rounded-[14px] border border-rule bg-surface px-4 font-mono text-[16px] outline-none focus:border-muted aria-[invalid=true]:border-danger"
         />
         {error && (
-          <p id="invite-error" role="alert" className="text-[14px] text-accent">
+          <p id="invite-error" role="alert" className="text-[14px] text-danger">
             {error}
           </p>
         )}
