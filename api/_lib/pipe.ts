@@ -2,7 +2,7 @@
  * Turns agent snapshots into StreamEvents, and answers over-cap approvals on the
  * person's behalf: the run continues with a cheaper plan and they never see Approve.
  */
-import { isCostApproval, pendingInputs, toThreadItems } from "../../src/shared/snapshot";
+import { isCostApproval, isShotApproval, pendingInputs, toThreadItems } from "../../src/shared/snapshot";
 import type { AgentSnapshot, StreamEvent } from "../../src/shared/types";
 import type { AgentSource } from "./agent-source";
 import { upstreamError } from "./http";
@@ -26,7 +26,7 @@ export async function* pipe(
         if (s.fal.conversation_id !== chatId) throw Object.assign(new Error("not-found"), { status: 404 });
         state.responseId = s.id;
         state.phase = s.fal.phase;
-        const over = pendingInputs(s).filter((i) => isCostApproval(i) && !rejected.has(i.id));
+        const over = pendingInputs(s).filter((i) => isCostApproval(i) && !isShotApproval(s, i) && !rejected.has(i.id));
         for (const i of over) {
           rejected.add(i.id);
           await source.answer(s.id, { input_request_id: i.id, answer: { kind: "approval", decision: "reject" } }, `auto-${i.id}`);

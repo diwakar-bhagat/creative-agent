@@ -204,6 +204,47 @@ describe("responses", () => {
   });
 });
 
+describe("guided", () => {
+  test("a guided message stops at the shot; reject ends it, approve makes the images", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const r = await postMessage(post(`/api/chats/${chat.id}/messages`, { token: chat.token, text: "a ceramic cup", attachments: [], guided: true }, cookie));
+    const ev = await events(r);
+    const last = ev.at(-1) as Extract<StreamEvent, { type: "snapshot" }>;
+    expect(last.phase).toBe("waiting_for_input");
+    const shot = last.items.find((i) => i.kind === "shot");
+    expect(shot).toMatchObject({ state: "pending" });
+    const rid = last.responseId;
+    const a = await postAnswer(
+      post(`/api/responses/${rid}/answer`, {
+        chat: chat.id,
+        token: chat.token,
+        inputRequestId: "ir_shot",
+        answer: { kind: "approval", decision: "reject" },
+        idempotencyKey: "k-reject",
+      }, cookieOf(r)),
+    );
+    expect(a.status).toBe(204);
+    const after = await events(await getStream(get(`/api/responses/${rid}/stream?chat=${chat.id}&token=${chat.token}`, cookieOf(r))));
+    const end = after.at(-1) as Extract<StreamEvent, { type: "snapshot" }>;
+    expect(end).toMatchObject({ phase: "finished" });
+    expect(end.items.find((i) => i.kind === "shot")).toMatchObject({ state: "rejected" });
+    expect(end.items.some((i) => i.kind === "image")).toBe(false);
+  });
+
+  test("approve makes the images", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const r = await postMessage(post(`/api/chats/${chat.id}/messages`, { token: chat.token, text: "a ceramic cup", attachments: [], guided: true }, cookie));
+    const rid = ((await events(r)).at(-1) as { responseId: string }).responseId;
+    await postAnswer(post(`/api/responses/${rid}/answer`, { chat: chat.id, token: chat.token, inputRequestId: "ir_shot", answer: { kind: "approval", decision: "approve" }, idempotencyKey: "k-ok" }, cookieOf(r)));
+    const after = await events(await getStream(get(`/api/responses/${rid}/stream?chat=${chat.id}&token=${chat.token}`, cookieOf(r))));
+    const end = after.at(-1) as Extract<StreamEvent, { type: "snapshot" }>;
+    expect(end.items.find((i) => i.kind === "shot")).toMatchObject({ state: "approved" });
+    expect(end.items.some((i) => i.kind === "image")).toBe(true);
+  });
+});
+
 describe("pollo", () => {
   const img = { modelId: "nano-banana-2", prompt: "a red chair", aspect: "1:1" };
   const vid = { modelId: "seedance-2-0-fast", prompt: "a red chair turning", aspect: "16:9" };

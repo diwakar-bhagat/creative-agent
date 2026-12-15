@@ -1,0 +1,461 @@
+{
+ "delayMs": 600,
+ "snapshots": [
+  {
+   "id": "resp_guided",
+   "status": "in_progress",
+   "output": [],
+   "error": null,
+   "fal": {
+    "conversation_id": "conv_mock",
+    "phase": "running",
+    "activities": [
+     {
+      "id": "act_1",
+      "turn_id": "turn_1",
+      "label": "Planning the shot",
+      "kind": "reasoning",
+      "status": "completed",
+      "started_at": 1765800000000,
+      "duration_ms": 1800,
+      "content": ""
+     }
+    ]
+   }
+  },
+  {
+   "id": "resp_guided",
+   "status": "in_progress",
+   "output": [
+    {
+     "id": "msg_plan",
+     "type": "message",
+     "role": "assistant",
+     "status": "completed",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Here's the shot. Nothing runs until you say so.",
+       "annotations": []
+      },
+      {
+       "type": "fal.block",
+       "id": "blk_plan",
+       "kind": "plan",
+       "revision": 1,
+       "fallback_text": "Plan: two images",
+       "data": {
+        "title": "Ceramic cup, two takes",
+        "steps": [
+         {
+          "id": "st_1",
+          "label": "Hero image",
+          "detail": "A matte white ceramic cup on raw oak, soft window light from the left, 45 degree angle",
+          "endpoint_id": "fal-ai/nano-banana-2"
+         },
+         {
+          "id": "st_2",
+          "label": "Close-up",
+          "detail": "Macro of the cup's glazed rim catching the light, shallow depth of field",
+          "endpoint_id": "fal-ai/gpt-image-2"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "error": null,
+   "fal": {
+    "conversation_id": "conv_mock",
+    "phase": "running",
+    "activities": [
+     {
+      "id": "act_1",
+      "turn_id": "turn_1",
+      "label": "Planning the shot",
+      "kind": "reasoning",
+      "status": "completed",
+      "started_at": 1765800000000,
+      "duration_ms": 1800,
+      "content": ""
+     }
+    ]
+   }
+  },
+  {
+   "id": "resp_guided",
+   "status": "in_progress",
+   "output": [
+    {
+     "id": "msg_plan",
+     "type": "message",
+     "role": "assistant",
+     "status": "completed",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Here's the shot. Nothing runs until you say so.",
+       "annotations": []
+      },
+      {
+       "type": "fal.block",
+       "id": "blk_plan",
+       "kind": "plan",
+       "revision": 1,
+       "fallback_text": "Plan: two images",
+       "data": {
+        "title": "Ceramic cup, two takes",
+        "steps": [
+         {
+          "id": "st_1",
+          "label": "Hero image",
+          "detail": "A matte white ceramic cup on raw oak, soft window light from the left, 45 degree angle",
+          "endpoint_id": "fal-ai/nano-banana-2"
+         },
+         {
+          "id": "st_2",
+          "label": "Close-up",
+          "detail": "Macro of the cup's glazed rim catching the light, shallow depth of field",
+          "endpoint_id": "fal-ai/gpt-image-2"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "ir_shot",
+     "type": "fal.input_request",
+     "kind": "approval",
+     "status": "pending",
+     "prompt": "Make these two images?",
+     "target": {
+      "item_id": "msg_plan",
+      "revision": 1
+     },
+     "accepted_answers": [
+      "approve",
+      "reject"
+     ]
+    }
+   ],
+   "error": null,
+   "fal": {
+    "conversation_id": "conv_mock",
+    "phase": "waiting_for_input",
+    "activities": [
+     {
+      "id": "act_1",
+      "turn_id": "turn_1",
+      "label": "Planning the shot",
+      "kind": "reasoning",
+      "status": "completed",
+      "started_at": 1765800000000,
+      "duration_ms": 1800,
+      "content": ""
+     }
+    ]
+   },
+   "usage": {
+    "cost": {
+     "currency": "USD",
+     "estimated": 0.08
+    }
+   }
+  }
+ ],
+ "afterAnswer": [
+  {
+   "id": "resp_guided",
+   "status": "in_progress",
+   "output": [
+    {
+     "id": "msg_plan",
+     "type": "message",
+     "role": "assistant",
+     "status": "completed",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Here's the shot. Nothing runs until you say so.",
+       "annotations": []
+      },
+      {
+       "type": "fal.block",
+       "id": "blk_plan",
+       "kind": "plan",
+       "revision": 1,
+       "fallback_text": "Plan: two images",
+       "data": {
+        "title": "Ceramic cup, two takes",
+        "steps": [
+         {
+          "id": "st_1",
+          "label": "Hero image",
+          "detail": "A matte white ceramic cup on raw oak, soft window light from the left, 45 degree angle",
+          "endpoint_id": "fal-ai/nano-banana-2"
+         },
+         {
+          "id": "st_2",
+          "label": "Close-up",
+          "detail": "Macro of the cup's glazed rim catching the light, shallow depth of field",
+          "endpoint_id": "fal-ai/gpt-image-2"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "ir_shot",
+     "type": "fal.input_request",
+     "kind": "approval",
+     "status": "answered",
+     "prompt": "Make these two images?",
+     "target": {
+      "item_id": "msg_plan",
+      "revision": 1
+     },
+     "accepted_answers": [
+      "approve",
+      "reject"
+     ]
+    },
+    {
+     "id": "op_1",
+     "type": "fal.operation",
+     "kind": "generation",
+     "name": "Image",
+     "model": "flux/dev",
+     "status": "in_progress",
+     "artifact_ids": [],
+     "error": null,
+     "progress": {
+      "completed": 3,
+      "total": 4
+     }
+    }
+   ],
+   "error": null,
+   "fal": {
+    "conversation_id": "conv_mock",
+    "phase": "running",
+    "activities": [
+     {
+      "id": "act_1",
+      "turn_id": "turn_1",
+      "label": "Planning the shot",
+      "kind": "reasoning",
+      "status": "completed",
+      "started_at": 1765800000000,
+      "duration_ms": 1800,
+      "content": ""
+     }
+    ]
+   },
+   "usage": {
+    "cost": {
+     "currency": "USD",
+     "estimated": 0.08
+    }
+   }
+  },
+  {
+   "id": "resp_guided",
+   "status": "completed",
+   "output": [
+    {
+     "id": "msg_plan",
+     "type": "message",
+     "role": "assistant",
+     "status": "completed",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Here's the shot. Nothing runs until you say so.",
+       "annotations": []
+      },
+      {
+       "type": "fal.block",
+       "id": "blk_plan",
+       "kind": "plan",
+       "revision": 1,
+       "fallback_text": "Plan: two images",
+       "data": {
+        "title": "Ceramic cup, two takes",
+        "steps": [
+         {
+          "id": "st_1",
+          "label": "Hero image",
+          "detail": "A matte white ceramic cup on raw oak, soft window light from the left, 45 degree angle",
+          "endpoint_id": "fal-ai/nano-banana-2"
+         },
+         {
+          "id": "st_2",
+          "label": "Close-up",
+          "detail": "Macro of the cup's glazed rim catching the light, shallow depth of field",
+          "endpoint_id": "fal-ai/gpt-image-2"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "ir_shot",
+     "type": "fal.input_request",
+     "kind": "approval",
+     "status": "answered",
+     "prompt": "Make these two images?",
+     "target": {
+      "item_id": "msg_plan",
+      "revision": 1
+     },
+     "accepted_answers": [
+      "approve",
+      "reject"
+     ]
+    },
+    {
+     "id": "op_1",
+     "type": "fal.operation",
+     "kind": "generation",
+     "name": "Image",
+     "model": "flux/dev",
+     "status": "completed",
+     "artifact_ids": [
+      "art_1"
+     ],
+     "error": null,
+     "progress": {
+      "completed": 4,
+      "total": 4
+     }
+    },
+    {
+     "id": "art_1",
+     "type": "fal.artifact",
+     "kind": "media",
+     "media_type": "image",
+     "revision": 1,
+     "produced_by": "op_1",
+     "files": [
+      {
+       "role": "primary",
+       "url": "/fixtures/media/sample.jpg",
+       "mime_type": "image/jpeg",
+       "url_expires_at": null
+      }
+     ]
+    }
+   ],
+   "error": null,
+   "fal": {
+    "conversation_id": "conv_mock",
+    "phase": "finished",
+    "activities": [
+     {
+      "id": "act_1",
+      "turn_id": "turn_1",
+      "label": "Planning the shot",
+      "kind": "reasoning",
+      "status": "completed",
+      "started_at": 1765800000000,
+      "duration_ms": 1800,
+      "content": ""
+     }
+    ]
+   },
+   "usage": {
+    "cost": {
+     "currency": "USD",
+     "estimated": 0.08
+    }
+   }
+  }
+ ],
+ "afterReject": [
+  {
+   "id": "resp_guided",
+   "status": "completed",
+   "output": [
+    {
+     "id": "msg_plan",
+     "type": "message",
+     "role": "assistant",
+     "status": "completed",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Here's the shot. Nothing runs until you say so.",
+       "annotations": []
+      },
+      {
+       "type": "fal.block",
+       "id": "blk_plan",
+       "kind": "plan",
+       "revision": 1,
+       "fallback_text": "Plan: two images",
+       "data": {
+        "title": "Ceramic cup, two takes",
+        "steps": [
+         {
+          "id": "st_1",
+          "label": "Hero image",
+          "detail": "A matte white ceramic cup on raw oak, soft window light from the left, 45 degree angle",
+          "endpoint_id": "fal-ai/nano-banana-2"
+         },
+         {
+          "id": "st_2",
+          "label": "Close-up",
+          "detail": "Macro of the cup's glazed rim catching the light, shallow depth of field",
+          "endpoint_id": "fal-ai/gpt-image-2"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "id": "ir_shot",
+     "type": "fal.input_request",
+     "kind": "approval",
+     "status": "rejected",
+     "prompt": "Make these two images?",
+     "target": {
+      "item_id": "msg_plan",
+      "revision": 1
+     },
+     "accepted_answers": [
+      "approve",
+      "reject"
+     ]
+    }
+   ],
+   "error": null,
+   "fal": {
+    "conversation_id": "conv_mock",
+    "phase": "finished",
+    "activities": [
+     {
+      "id": "act_1",
+      "turn_id": "turn_1",
+      "label": "Planning the shot",
+      "kind": "reasoning",
+      "status": "completed",
+      "started_at": 1765800000000,
+      "duration_ms": 1800,
+      "content": ""
+     }
+    ]
+   },
+   "usage": {
+    "cost": {
+     "currency": "USD",
+     "estimated": 0.08
+    }
+   }
+  }
+ ]
+}

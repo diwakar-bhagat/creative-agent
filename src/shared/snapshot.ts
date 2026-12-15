@@ -17,6 +17,7 @@ const COST_WORDS = /\$\s?\d|\bcost|\bprice|\bspend|\bcharge|\bbudget|\bcredit|\b
 
 export function toThreadItems(s: AgentSnapshot): ThreadItem[] {
   const items: ThreadItem[] = [];
+  const shots = shotApprovals(s);
   const activities = s.fal.activities ?? [];
   if (activities.length > 0) {
     const running = activities.find((a) => a.status === "running");
@@ -42,6 +43,11 @@ export function toThreadItems(s: AgentSnapshot): ThreadItem[] {
             if (c.text.trim()) items.push({ kind: "text", id: `${o.id}:${i}`, text: c.text });
           } else if (c.kind === "plan") {
             const data = c.data as AgentPlanData;
+            const approval = shots.get(c.id);
+            if (approval) {
+              items.push(toShot(s, c.id, data, approval));
+              return;
+            }
             items.push({
               kind: "plan",
               id: c.id,
@@ -86,6 +92,7 @@ export function toThreadItems(s: AgentSnapshot): ThreadItem[] {
         break;
       }
       case "fal.input_request":
+        if (isShotApproval(s, o)) break;
         items.push(toInput(s.id, o));
         break;
     }
@@ -94,6 +101,64 @@ export function toThreadItems(s: AgentSnapshot): ThreadItem[] {
   const notice = terminalNotice(s);
   if (notice) items.push(notice);
   return items;
+}
+
+type Approval = Extract<AgentInputRequest, { kind: "approval" }>;
+
+/**
+ * Approvals that ask to run a plan (a guided run), keyed by the plan block's id.
+ * fal may target the message that holds the plan or the plan block itself; both count.
+ */
+function shotApprovals(s: AgentSnapshot): Map<string, Approval> {
+  const byTarget = new Map<string, Approval>();
+  for (const o of s.output) if (o.type === "fal.input_request" && o.kind === "approval") byTarget.set(o.target.item_id, o);
+  const found = new Map<string, Approval>();
+  if (byTarget.size === 0) return found;
+  for (const o of s.output) {
+    if (o.type !== "message") continue;
+    for (const c of o.content) {
+      if (c.type !== "fal.block" || c.kind !== "plan") continue;
+      const a = byTarget.get(c.id) ?? byTarget.get(o.id);
+      if (a) found.set(c.id, a);
+    }
+  }
+  return found;
+}
+
+export function isShotApproval(s: AgentSnapshot, input: AgentInputRequest): boolean {
+  if (input.kind !== "approval") return false;
+  for (const a of shotApprovals(s).values()) if (a.id === input.id) return true;
+  return false;
+}
+
+const VIDEO_ENDPOINT = /video|seedance|kling|veo|wan|hailuo|luma|pika|runway|sora/i;
+const IMAGE_ENDPOINT = /image|banana|flux|imagen|recraft|ideogram|seedream|qwen-image|sdxl|stable-diffusion/i;
+
+function stepKind(endpoint?: string): "image" | "video" | "other" {
+  if (!endpoint) return "other";
+  if (VIDEO_ENDPOINT.test(endpoint)) return "video";
+  if (IMAGE_ENDPOINT.test(endpoint)) return "image";
+  return "other";
+}
+
+function toShot(s: AgentSnapshot, id: string, data: AgentPlanData, a: Approval): ThreadItem {
+  const state = a.status === "pending" ? "pending" : a.status === "answered" ? "approved" : "rejected";
+  const estimate = s.usage?.cost.estimated;
+  return {
+    kind: "shot",
+    id,
+    responseId: s.id,
+    inputRequestId: a.id,
+    title: data.title,
+    steps: (data.steps ?? []).map((st) => ({
+      id: st.id,
+      label: st.label,
+      prompt: st.detail?.trim() || st.label,
+      kind: stepKind(st.endpoint_id),
+    })),
+    estimateUsd: typeof estimate === "number" ? estimate : undefined,
+    state,
+  };
 }
 
 /** An approval that exists because the run would cost more than our cap. Correct on the first live run. */

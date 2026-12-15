@@ -24,7 +24,7 @@ async function stillRunning(source: AgentSource, s: Session): Promise<boolean> {
 /** Send a message and stream the agent's work back as SSE. */
 export async function POST(req: Request): Promise<Response> {
   const [, chatId] = segments(req);
-  const b = await body<{ token: string; text: string; attachments: AttachmentRef[] }>(req);
+  const b = await body<{ token: string; text: string; attachments: AttachmentRef[]; guided: boolean }>(req);
   const s = authorizeChat(req, chatId, b.token);
   if (s instanceof Response) return s;
 
@@ -39,7 +39,7 @@ export async function POST(req: Request): Promise<Response> {
 
   const abort = new AbortController();
   const state: PipeState = {};
-  const it = pipe(source, source.run({ conversationId: chatId, text, attachments, signal: abort.signal }), chatId, abort.signal, state)[
+  const it = pipe(source, source.run({ conversationId: chatId, text, attachments, signal: abort.signal, guided: b.guided === true }), chatId, abort.signal, state)[
     Symbol.asyncIterator
   ]();
 

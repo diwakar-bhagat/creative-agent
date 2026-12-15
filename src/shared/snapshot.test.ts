@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isCostApproval, toThreadItems } from "./snapshot";
+import { isCostApproval, isShotApproval, toThreadItems } from "./snapshot";
 import { COPY, type AgentInputRequest, type AgentSnapshot } from "./types";
 import image from "../../fixtures/runs/image.json";
 import video from "../../fixtures/runs/video.json";
@@ -7,6 +7,7 @@ import question from "../../fixtures/runs/question.json";
 import cost from "../../fixtures/runs/cost-approval.json";
 import failed from "../../fixtures/runs/failed.json";
 import credit from "../../fixtures/runs/out-of-credit.json";
+import guided from "../../fixtures/runs/guided.json";
 
 const last = (f: { snapshots: unknown[] }) => f.snapshots[f.snapshots.length - 1] as AgentSnapshot;
 
@@ -85,4 +86,68 @@ describe("isCostApproval", () => {
 test("cost approvals in credits are caught too", () => {
   expect(isCostApproval({ kind: "approval", id: "i", prompt: "This will use ~3 credits. Continue?" } as never)).toBe(true);
   expect(isCostApproval({ kind: "approval", id: "i", prompt: "Publish the plan?" } as never)).toBe(false);
+});
+
+describe("shot card", () => {
+  const waiting = guided.snapshots[2] as unknown as AgentSnapshot;
+  const shotOf = (s: AgentSnapshot) => toThreadItems(s).find((i) => i.kind === "shot");
+
+  test("a plan and its pending approval become one shot", () => {
+    const items = toThreadItems(waiting);
+    expect(items.map((i) => i.kind)).toEqual(["activity", "text", "shot"]);
+    expect(shotOf(waiting)).toMatchObject({
+      kind: "shot",
+      id: "blk_plan",
+      responseId: "resp_guided",
+      inputRequestId: "ir_shot",
+      title: "Ceramic cup, two takes",
+      estimateUsd: 0.08,
+      state: "pending",
+      steps: [
+        { id: "st_1", label: "Hero image", kind: "image", prompt: expect.stringMatching(/^A matte white/) },
+        { id: "st_2", label: "Close-up", kind: "image" },
+      ],
+    });
+  });
+
+  test("approved and rejected shots keep their card", () => {
+    expect(shotOf(guided.afterAnswer[0] as unknown as AgentSnapshot)).toMatchObject({ state: "approved" });
+    expect(shotOf(guided.afterReject[0] as unknown as AgentSnapshot)).toMatchObject({ state: "rejected" });
+  });
+
+  test("a shot's approval is never taken for a cost approval", () => {
+    const s = structuredClone(waiting);
+    const ir = s.output[1] as AgentInputRequest;
+    ir.prompt = "This will cost about $0.08. Make these two images?";
+    expect(shotOf(s)).toBeTruthy();
+    expect(toThreadItems(s).some((i) => i.kind === "notice")).toBe(false);
+    expect(isShotApproval(s, ir)).toBe(true);
+  });
+
+  test("an approval that targets the plan block itself also counts", () => {
+    const s = structuredClone(waiting);
+    (s.output[1] as Extract<AgentInputRequest, { kind: "approval" }>).target.item_id = "blk_plan";
+    expect(shotOf(s)).toBeTruthy();
+  });
+
+  test("step kinds come from the endpoint", () => {
+    const s = structuredClone(waiting);
+    const steps = ((s.output[0] as { content: { data: { steps: Record<string, string>[] } }[] }).content[1].data.steps);
+    steps[0].endpoint_id = "fal-ai/seedance-2.0-fast";
+    steps[1].endpoint_id = "fal-ai/stable-audio";
+    delete (steps[1] as Record<string, string | undefined>).detail;
+    const shot = shotOf(s);
+    if (shot?.kind !== "shot") throw new Error("no shot");
+    expect(shot.steps.map((x) => x.kind)).toEqual(["video", "other"]);
+    expect(shot.steps[1].prompt).toBe("Close-up");
+  });
+
+  test("an approval with no plan stays an approval; a plan with no approval stays a plan", () => {
+    const noPlan = structuredClone(waiting);
+    noPlan.output = noPlan.output.slice(1);
+    expect(toThreadItems(noPlan).map((i) => i.kind)).toContain("approval");
+    const noApproval = guided.snapshots[1] as unknown as AgentSnapshot;
+    expect(toThreadItems(noApproval).map((i) => i.kind)).toContain("plan");
+    expect(toThreadItems(noApproval).some((i) => i.kind === "shot")).toBe(false);
+  });
 });

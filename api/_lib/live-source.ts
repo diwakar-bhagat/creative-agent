@@ -10,6 +10,7 @@ export function trim(r: AgentResponseView): AgentSnapshot {
     status: r.status,
     output: r.output as AgentSnapshot["output"],
     error: r.error,
+    ...(typeof r.usage?.cost?.estimated === "number" ? { usage: { cost: { estimated: r.usage.cost.estimated } } } : {}),
     fal: {
       conversation_id: r.fal.conversation_id,
       phase: r.fal.phase,
@@ -87,10 +88,14 @@ export function createLiveSource(injected?: AgentClient): AgentSource {
       const c = await client().conversations.create({ title });
       return { id: c.id };
     },
-    async *run({ conversationId, text, attachments, signal }) {
+    async *run({ conversationId, text, attachments, signal, guided }) {
       await ensureCap();
       const stream = client().stream(
-        { conversation: conversationId, input: [{ role: "user", content: toInput(text, attachments) }] },
+        {
+          conversation: conversationId,
+          input: [{ role: "user", content: toInput(text, attachments) }],
+          ...(guided ? { fal: { generation_settings_overrides: { reviewBeforeGenerating: true } } } : {}),
+        },
         { signal },
       );
       for await (const r of stream) yield trim(r);

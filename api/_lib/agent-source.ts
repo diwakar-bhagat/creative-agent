@@ -13,7 +13,8 @@ export type UserTurn = { text: string; attachments: AttachmentRef[] };
 export interface AgentSource {
   readonly mode: "live" | "mock";
   createConversation(title: string): Promise<{ id: string }>;
-  run(args: { conversationId: string; text: string; attachments: AttachmentRef[]; signal: AbortSignal }): AsyncIterable<AgentSnapshot>;
+  /** guided: fal plans, then waits for approval before it makes anything (this message only). */
+  run(args: { conversationId: string; text: string; attachments: AttachmentRef[]; signal: AbortSignal; guided?: boolean }): AsyncIterable<AgentSnapshot>;
   attach(responseId: string, signal: AbortSignal): AsyncIterable<AgentSnapshot>;
   /** The response's current state without streaming. Used to check ownership and whether it still runs. */
   retrieve(responseId: string): Promise<AgentSnapshot>;

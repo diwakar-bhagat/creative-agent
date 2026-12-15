@@ -11,8 +11,16 @@ import cost from "../../fixtures/runs/cost-approval.json";
 import failed from "../../fixtures/runs/failed.json";
 import credit from "../../fixtures/runs/out-of-credit.json";
 import dropped from "../../fixtures/runs/dropped.json";
+import guided from "../../fixtures/runs/guided.json";
 
-type Fixture = { delayMs: number; snapshots: AgentSnapshot[]; afterAnswer?: AgentSnapshot[]; dropAfter?: number };
+type Fixture = {
+  delayMs: number;
+  snapshots: AgentSnapshot[];
+  afterAnswer?: AgentSnapshot[];
+  /** Played instead of afterAnswer when the answer is a rejection. */
+  afterReject?: AgentSnapshot[];
+  dropAfter?: number;
+};
 
 const FIXTURES = {
   image,
@@ -22,6 +30,7 @@ const FIXTURES = {
   failed,
   "out-of-credit": credit,
   dropped,
+  guided,
 } as unknown as Record<string, Fixture>;
 
 export function pickFixture(text: string): string {
@@ -97,10 +106,12 @@ export function createMockSource(opts: { delayMs?: number } = {}): AgentSource {
       conversations.set(id, { id, title, turns: [] });
       return { id };
     },
-    run({ conversationId, text, attachments, signal }) {
+    run({ conversationId, text, attachments, signal, guided: isGuided }) {
       const conv = conversations.get(conversationId);
       if (!conv) throw new Error("not-found");
-      const fixture = FIXTURES[pickFixture(text)];
+      // Guided runs stop at a shot card, except the fixtures that test failures and questions.
+      const picked = pickFixture(text);
+      const fixture = FIXTURES[isGuided && picked === "image" ? "guided" : picked];
       const r: Run = { id: uid("resp"), conversationId, fixture, script: [...fixture.snapshots], shown: 0, answered: false, cancelled: false };
       runs.set(r.id, r);
       conv.turns.push({ turn: { text, attachments }, responseId: r.id });
@@ -119,11 +130,13 @@ export function createMockSource(opts: { delayMs?: number } = {}): AgentSource {
     async retrieve(responseId) {
       return current(get(responseId));
     },
-    async answer(responseId, _body) {
+    async answer(responseId, body) {
       const r = get(responseId);
       if (r.answered || !r.fixture.afterAnswer) return;
       r.answered = true;
-      r.script = [...r.script.slice(0, r.shown), ...r.fixture.afterAnswer];
+      const rejected = body.answer.kind === "approval" && body.answer.decision === "reject";
+      const next = rejected && r.fixture.afterReject ? r.fixture.afterReject : r.fixture.afterAnswer;
+      r.script = [...r.script.slice(0, r.shown), ...next];
     },
     async cancel(responseId) {
       get(responseId).cancelled = true;

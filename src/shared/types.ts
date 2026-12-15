@@ -11,7 +11,7 @@ export type AgentFailure = { code: string; message: string };
 
 export type AgentText = { type: "output_text"; text: string; annotations?: unknown[] };
 export type AgentBlock = { type: "fal.block"; id: string; kind: string; revision?: number; fallback_text: string; data: unknown };
-export type AgentPlanData = { title?: string; steps: { id: string; label: string; detail?: string }[] };
+export type AgentPlanData = { title?: string; steps: { id: string; label: string; detail?: string; endpoint_id?: string }[] };
 
 export type AgentMessage = {
   id: string;
@@ -83,6 +83,8 @@ export type AgentSnapshot = {
   status: AgentStatus;
   output: AgentOutputItem[];
   error: AgentFailure | null;
+  /** fal's cost estimate, when it gives one (kept by trim). */
+  usage?: { cost: { estimated: number } };
   fal: {
     conversation_id: string;
     phase: AgentPhase;
@@ -110,11 +112,24 @@ export type MediaItem = {
   layoutId?: string;
 };
 
+/** One step of a shot card: what it makes and the prompt fal wrote for it. */
+export type ShotStep = { id: string; label: string; prompt: string; kind: "image" | "video" | "other" };
+
 export type ThreadItem =
   | { kind: "user"; id: string; text: string; attachments: AttachmentRef[] }
   | { kind: "text"; id: string; text: string }
   | { kind: "activity"; id: string; label: string; status: "running" | "done"; durationMs?: number; steps: string[] }
   | { kind: "plan"; id: string; title?: string; steps: { text: string; detail?: string }[] }
+  | {
+      kind: "shot";
+      id: string;
+      responseId: string;
+      inputRequestId: string;
+      title?: string;
+      steps: ShotStep[];
+      estimateUsd?: number;
+      state: "pending" | "approved" | "rejected";
+    }
   | {
       kind: "operation";
       id: string;
