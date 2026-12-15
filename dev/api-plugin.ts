@@ -15,6 +15,8 @@ const ROUTES: [RegExp, string][] = [
   [/^\/api\/responses\/[^/]+\/answer$/, "api/responses/[id]/answer.ts"],
   [/^\/api\/responses\/[^/]+\/cancel$/, "api/responses/[id]/cancel.ts"],
   [/^\/api\/uploads$/, "api/uploads.ts"],
+  [/^\/api\/pollo\/runs$/, "api/pollo/runs.ts"],
+  [/^\/api\/pollo\/tasks\/[^/]+$/, "api/pollo/tasks/[id].ts"],
   [/^\/api\/uploads\/mock-put$/, "api/uploads/mock-put.ts"],
 ];
 

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { setAgentSource } from "./_lib/agent-source";
 import { createMockSource } from "./_lib/mock-source";
 import { POST as postSession } from "./session";
@@ -9,6 +9,9 @@ import { POST as postMessage } from "./chats/[id]/messages";
 import { GET as getStream } from "./responses/[id]/stream";
 import { POST as postAnswer } from "./responses/[id]/answer";
 import { POST as postCancel } from "./responses/[id]/cancel";
+import { POST as postPolloRun } from "./pollo/runs";
+import { GET as getPolloTask } from "./pollo/tasks/[id]";
+import { createMockPollo, setPolloClient, type PolloClient } from "./_lib/pollo";
 import { COPY, type StreamEvent } from "../src/shared/types";
 
 const B = "http://localhost";
@@ -17,6 +20,7 @@ beforeEach(() => {
   process.env.SESSION_SECRET = "test-secret-0123456789abcdef0123456789abcdef";
   process.env.INVITE_CODES = "tram-42";
   setAgentSource(createMockSource({ delayMs: 0 }));
+  setPolloClient(createMockPollo());
 });
 
 function post(path: string, body: unknown, cookie?: string) {
@@ -197,5 +201,108 @@ describe("responses", () => {
     expect(r.status).toBe(204);
     const bad = await postCancel(post(`/api/responses/${rid}/cancel`, { chat: chat.id, token: "nope" }, cookie));
     expect(bad.status).toBe(404);
+  });
+});
+
+describe("pollo", () => {
+  const img = { modelId: "nano-banana-2", prompt: "a red chair", aspect: "1:1" };
+  const vid = { modelId: "seedance-2-0-fast", prompt: "a red chair turning", aspect: "16:9" };
+  type Run = { tasks: { index: number; taskId?: string; ticket?: string; error?: string }[]; priceUsd: number };
+
+  function run(cookie: string, chat: { id: string; token: string }, shots: unknown[]) {
+    return postPolloRun(post("/api/pollo/runs", { chatId: chat.id, token: chat.token, shots }, cookie));
+  }
+  const status = (id: string, ticket: string, cookie: string) =>
+    getPolloTask(get(`/api/pollo/tasks/${id}?ticket=${encodeURIComponent(ticket)}`, cookie));
+
+  test("starts every shot, prices the card and takes one run", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const r = await run(cookie, chat, [img, img]);
+    expect(r.status).toBe(200);
+    const b = (await r.json()) as Run;
+    expect(b.priceUsd).toBe(0.134);
+    expect(b.tasks).toHaveLength(2);
+    expect(b.tasks.every((t) => t.taskId && t.ticket)).toBe(true);
+    const s = JSON.parse(Buffer.from(cookieOf(r).split("=")[1].split(".")[0], "base64url").toString());
+    expect(s.runs).toBe(1);
+  });
+
+  test("status needs this session's ticket, then reports the result", async () => {
+    const cookie = await login();
+    const other = await login();
+    const chat = await newChat(cookie);
+    const t = ((await (await run(cookie, chat, [img])).json()) as Run).tasks[0];
+    expect((await status(t.taskId!, "forged", cookie)).status).toBe(404);
+    expect((await status(t.taskId!, t.ticket!, other)).status).toBe(404);
+    expect(await (await status(t.taskId!, t.ticket!, cookie)).json()).toEqual({ status: "processing" });
+    expect(await (await status(t.taskId!, t.ticket!, cookie)).json()).toMatchObject({ status: "succeed", url: "/fixtures/media/sample.jpg" });
+  });
+
+  test("over the cap: 400 and nothing starts", async () => {
+    const submit = vi.fn();
+    setPolloClient({ ...createMockPollo(), submit } as unknown as PolloClient);
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const r = await run(cookie, chat, [img, vid]);
+    expect(r.status).toBe(400);
+    expect(await r.json()).toEqual({ code: "over-cap", priceUsd: 0.2902 });
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  test("a shot outside the table: 400", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    expect((await run(cookie, chat, [{ ...img, modelId: "flux" }])).status).toBe(400);
+    expect((await run(cookie, chat, [])).status).toBe(400);
+    expect((await run(cookie, chat, [img, img, img, img, img])).status).toBe(400);
+  });
+
+  test("a foreign chat token: 404", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    expect((await run(cookie, { ...chat, token: "nope" }, [img])).status).toBe(404);
+  });
+
+  test("one failed submit of two still answers 200 and uses the run", async () => {
+    const mock = createMockPollo();
+    let n = 0;
+    setPolloClient({
+      mode: "mock",
+      status: mock.status,
+      submit: async (s) => {
+        if (n++ === 1) throw new Error("CREDITS_INSUFFICIENT");
+        return mock.submit(s);
+      },
+    });
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const r = await run(cookie, chat, [img, img]);
+    expect(r.status).toBe(200);
+    const b = (await r.json()) as Run;
+    expect(b.tasks[0].taskId).toBeTruthy();
+    expect(b.tasks[1]).toEqual({ index: 1, error: "out-of-credit" });
+    expect(r.headers.get("set-cookie")).toBeTruthy();
+  });
+
+  test("every submit failed: 502 and the run is not used", async () => {
+    setPolloClient({ mode: "mock", status: createMockPollo().status, submit: async () => { throw new Error("boom"); } });
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const r = await run(cookie, chat, [img]);
+    expect(r.status).toBe(502);
+    expect(r.headers.get("set-cookie")).toBeNull();
+  });
+
+  test("the sixth card in a day: 429", async () => {
+    let cookie = await login();
+    const chat = await newChat(cookie);
+    for (let i = 0; i < 5; i++) {
+      const r = await run(cookie, chat, [img]);
+      expect(r.status).toBe(200);
+      cookie = cookieOf(r);
+    }
+    const r = await run(cookie, chat, [img]);
+    expect(r.status).toBe(429);
   });
 });

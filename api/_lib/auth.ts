@@ -59,6 +59,16 @@ export function verifyChatToken(ownerId: string, conversationId: string, token: 
   return safeEqual(token, chatToken(ownerId, conversationId));
 }
 
+/** Proves a Pollo task was started by this owner, so only they can read its status. */
+export function taskTicket(ownerId: string, taskId: string): string {
+  return mac(`task:${ownerId}:${taskId}`);
+}
+
+export function verifyTaskTicket(ownerId: string, taskId: string, ticket: string | null | undefined): boolean {
+  if (!ticket) return false;
+  return safeEqual(ticket, taskTicket(ownerId, taskId));
+}
+
 export function today(now = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
