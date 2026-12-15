@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useChat } from "../chat/useChat";
+import { useRanHere } from "../chat/useRanHere";
 import { Composer, type ComposerHandle } from "../composer/Composer";
 import { StarterPrompts } from "../composer/StarterPrompts";
 import { HistoryRail } from "../rail/HistoryRail";
@@ -42,6 +43,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
 
   const uploadContext = useCallback(() => chat.ensureChat(), [chat.ensureChat]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = chat.items.length === 0 && !chat.loading;
+  const ranHere = useRanHere(id, chat.status === "running");
   useBuildUp(composerBox, empty, { variant: "generation", onceKey: "built-up" });
   const rail = (onNavigate?: () => void) => <HistoryRail activeId={id} mode={mode} onNavigate={onNavigate} />;
 
@@ -84,7 +86,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
         ) : (
           <Thread
             items={chat.items}
-            live={chat.status === "running"}
+            live={ranHere}
             onUseInNext={(r) => composer.current?.addArtifact(r)}
             onAction={(a) => (a === "retry" ? void chat.retry() : a === "new-chat" ? navigate("/") : undefined)}
             renderInput={(item) =>

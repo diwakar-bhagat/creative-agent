@@ -29,14 +29,16 @@ export function MediaResult({ item, onUseInNext, buildUp = false }: { item: Item
       data-build-up={buildUp || undefined}
       layoutId={item.layoutId}
       transition={MORPH}
-      className="flex max-w-[640px] flex-col overflow-hidden rounded-[14px] border border-rule bg-surface"
+      className="flex w-full flex-col overflow-hidden rounded-[14px] border border-rule bg-surface"
+      // The frame is as wide as the picture: never wider than 640px, never taller than 70% of the window.
+      style={{ maxWidth: expired ? 640 : `min(640px, calc(70vh * ${shown}))` }}
     >
       {expired ? (
         <p className="px-4 py-6 text-[14px] text-muted">{COPY.expired}</p>
       ) : (
         <div
           className={`t-skel w-full ${ratio ? "is-revealed" : ""}`}
-          style={{ aspectRatio: String(shown), maxWidth: `min(100%, calc(70vh * ${shown}))` }}
+          style={{ aspectRatio: String(shown) }}
         >
           <div className="t-skel-skeleton is-pulsing" aria-hidden>
             <div className="size-full bg-rule/60" />

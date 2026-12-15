@@ -32,6 +32,12 @@ test("cost formats to two decimals", () => {
   expect(screen.getByText("$12.50")).toBeInTheDocument();
 });
 
+test("large costs get a thousands separator", () => {
+  seed([{ title: "Long project", spentUsd: 1234.5 }]);
+  show();
+  expect(screen.getByText("$1,234.50")).toBeInTheDocument();
+});
+
 test("footer no longer shows spent this chat", () => {
   seed([{ title: "A", spentUsd: 1 }]);
   show();

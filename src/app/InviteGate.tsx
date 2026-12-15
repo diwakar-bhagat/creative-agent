@@ -42,8 +42,8 @@ export function InviteGate() {
       />
       <main className="mx-auto flex w-full max-w-[600px] flex-1 flex-col justify-center gap-8 px-4 pb-16 sm:px-6">
         <div className="flex flex-col items-center gap-3 text-center">
-          <h1 className="type-display">Creative agent</h1>
-          <p className="max-w-[440px] text-[16px] text-muted">Describe an image or a short video, and an agent on fal makes it. Enter your invite code to start.</p>
+          <h1 className="type-display">Make images and short videos</h1>
+          <p className="max-w-[440px] text-[16px] text-muted">Say what you want in plain words, and an agent on fal makes it. Enter your invite code to start.</p>
         </div>
         <form onSubmit={submit} noValidate className="flex flex-col gap-2">
           <label htmlFor="invite" className="px-1 text-[14px] font-medium">

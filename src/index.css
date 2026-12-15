@@ -3,6 +3,7 @@
 @import "@fontsource-variable/roboto-mono";
 @import "./styles/transitions.css";
 @import "./vendor/ui-generation/ui-generation.css";
+@import "./vendor/ui-generation/text-image-generation.css";
 
 /* Neutral greys, no brand hue: the work (images, video) brings the colour.
    Direction taken from transitions.dev: near-black page, white type, Inter, pill buttons. */

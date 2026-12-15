@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { groupByDay, listChats } from "../chat/history";
 import { PageHeader } from "../ui/PageHeader";
 
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 type Props = { activeId?: string; mode?: "live" | "mock"; onNavigate?: () => void };
 
 /** This browser's chats, newest first: each row its name, what it made and what it cost. */
@@ -48,15 +50,17 @@ export function HistoryRail({ activeId, mode, onNavigate }: Props) {
                       to={`/c/${c.id}`}
                       onClick={onNavigate}
                       aria-current={c.id === activeId ? "page" : undefined}
-                      title={c.title}
+                      title={c.summary ? `${c.title}\n${c.summary}` : c.title}
                       className="group flex min-h-11 items-center gap-3 rounded-[10px] px-2 py-1.5 text-[14px] text-muted hover:bg-surface hover:text-fg aria-[current=page]:bg-surface aria-[current=page]:text-fg"
                     >
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate">{c.title}</span>
+                        <span dir="auto" className="truncate">
+                          {c.title}
+                        </span>
                         {c.summary && <span className="type-label truncate">{c.summary}</span>}
                       </span>
                       {c.activeResponseId && <span aria-label="running" className="pulse size-1.5 shrink-0 rounded-full bg-fg" />}
-                      {typeof c.spentUsd === "number" && <span className="type-label shrink-0">${c.spentUsd.toFixed(2)}</span>}
+                      {typeof c.spentUsd === "number" && <span className="type-label shrink-0">{usd.format(c.spentUsd)}</span>}
                     </Link>
                   </li>
                 ))}
