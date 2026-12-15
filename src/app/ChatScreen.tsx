@@ -9,6 +9,7 @@ import { ApprovalCard } from "../thread/ApprovalCard";
 import { QuestionCard } from "../thread/QuestionCard";
 import { Thread } from "../thread/Thread";
 import { Toast } from "../ui/Toast";
+import { useBuildUp } from "../ui/useBuildUp";
 import { useShown } from "../ui/useShown";
 
 export const MISSING_CHAT = "That chat isn't in this browser.";
@@ -19,6 +20,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
   const navigate = useNavigate();
   const location = useLocation();
   const composer = useRef<ComposerHandle>(null);
+  const composerBox = useRef<HTMLDivElement>(null);
   const [drawer, setDrawer] = useState(false);
   const [toast, setToast] = useState<string | null>((location.state as { toast?: string } | null)?.toast ?? null);
 
@@ -40,13 +42,14 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
 
   const uploadContext = useCallback(() => chat.ensureChat(), [chat.ensureChat]); // eslint-disable-line react-hooks/exhaustive-deps
   const empty = chat.items.length === 0 && !chat.loading;
+  useBuildUp(composerBox, empty);
   const rail = (onNavigate?: () => void) => <HistoryRail activeId={id} spentUsd={chat.spentUsd} mode={mode} onNavigate={onNavigate} />;
 
   return (
     <div className="flex h-dvh overflow-hidden">
       <aside className="hidden w-[260px] shrink-0 border-r border-rule md:block">{rail()}</aside>
 
-      <main className="relative flex min-w-0 flex-1 flex-col">
+      <main className={`relative flex min-w-0 flex-1 flex-col ${empty ? "overflow-y-auto" : ""}`}>
         <header className="flex items-center justify-between gap-2 border-b border-rule px-2 md:hidden">
           <Dialog.Root open={drawer} onOpenChange={setDrawer}>
             <Dialog.Trigger asChild>
@@ -72,17 +75,11 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
 
         <Toast text={toast} />
 
+        {/* New chat: a centred hero, heading above the box and starters below it. The composer
+            keeps the same place among main's children in both layouts, so it never remounts. */}
         {empty ? (
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto flex min-h-full w-full max-w-[720px] flex-col justify-end gap-4 px-4 pt-10 pb-4 sm:px-6">
-              <EmptyHeading />
-              <StarterPrompts
-                onPick={(s) => {
-                  composer.current?.fill(s.text);
-                  if (s.needsPhoto) composer.current?.openPicker();
-                }}
-              />
-            </div>
+          <div className="flex flex-1 flex-col justify-end px-4 pt-12 pb-6 sm:px-6">
+            <EmptyHeading />
           </div>
         ) : (
           <Thread
@@ -95,9 +92,30 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
           />
         )}
 
-        <div className="mx-auto w-full max-w-[720px] px-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">
-          <Composer ref={composer} status={chat.status} onSend={(t, a) => void chat.send(t, a)} onStop={() => void chat.stop()} uploadContext={uploadContext} />
+        <div
+          ref={composerBox}
+          className={`mx-auto w-full px-3 sm:px-6 ${empty ? "max-w-[600px]" : "max-w-[720px] pb-[max(12px,env(safe-area-inset-bottom))] sm:pb-5"}`}
+        >
+          <Composer
+            ref={composer}
+            status={chat.status}
+            glow={empty}
+            onSend={(t, a) => void chat.send(t, a)}
+            onStop={() => void chat.stop()}
+            uploadContext={uploadContext}
+          />
         </div>
+
+        {empty && (
+          <div className="mx-auto w-full max-w-[600px] flex-1 px-3 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] sm:px-6">
+            <StarterPrompts
+              onPick={(s) => {
+                composer.current?.fill(s.text);
+                if (s.needsPhoto) composer.current?.openPicker();
+              }}
+            />
+          </div>
+        )}
       </main>
     </div>
   );
@@ -107,9 +125,9 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
 function EmptyHeading() {
   const shown = useShown();
   return (
-    <div className={`t-stagger flex flex-col gap-1.5 ${shown ? "is-shown" : ""}`}>
-      <h1 className="t-stagger-line text-[28px] leading-[1.15] sm:text-[32px]">What should we make?</h1>
-      <p className="t-stagger-line t-stagger-line--2 text-muted">Describe an image or a short video in plain words, or start from one of these.</p>
+    <div className={`t-stagger mx-auto flex max-w-[560px] flex-col items-center gap-3 text-center ${shown ? "is-shown" : ""}`}>
+      <h1 className="t-stagger-line text-[34px] leading-[1.1] sm:text-[46px]">What should we make?</h1>
+      <p className="t-stagger-line t-stagger-line--2 text-[16px] text-muted">Describe an image or a short video in plain words, or start from one of these.</p>
     </div>
   );
 }

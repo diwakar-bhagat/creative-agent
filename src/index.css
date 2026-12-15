@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 @import "./styles/transitions.css";
+@import "./vendor/ui-generation/ui-generation.css";
 
 /* Neutral greys, no brand hue: the work (images, video) brings the colour.
    Direction taken from transitions.dev: near-black page, white type, Inter, pill buttons. */
@@ -151,5 +152,38 @@ h2 {
 @keyframes drawer-in {
   from {
     transform: translateX(-100%);
+  }
+}
+
+/* The message box: a hairline ring and soft drops instead of a border, so the colour beam's
+   stroke reads as the box's own edge (after the transitions.dev hero composer). */
+.composer-card {
+  --cmp-edge: 0 1px 0 0 rgb(0 0 0 / 0.05);
+  --cmp-ring: 0 0 0 1px rgb(0 0 0 / 0.06);
+  --cmp-drop: 0 2px 6px 0 rgb(0 0 0 / 0.06), 0 4px 42px 0 rgb(0 0 0 / 0.04);
+  position: relative;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: var(--cmp-edge), var(--cmp-ring), var(--cmp-drop);
+  transition: box-shadow 200ms var(--ease-ui);
+}
+.composer-card:focus-within {
+  --cmp-ring: 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+.composer-card[data-dragging] {
+  --cmp-ring: 0 0 0 1px rgb(0 0 0 / 0.4);
+}
+@media (prefers-color-scheme: dark) {
+  .composer-card {
+    --cmp-edge: 0 0 0 0 transparent;
+    --cmp-ring: inset 0 1px 0 0 rgb(255 255 255 / 0.04), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+    --cmp-drop: 0 2px 6px 0 rgb(0 0 0 / 0.05), 0 4px 42px 0 rgb(0 0 0 / 0.24);
+    background: #1b1b1b;
+  }
+  .composer-card:focus-within {
+    --cmp-ring: inset 0 1px 0 0 rgb(255 255 255 / 0.04), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  }
+  .composer-card[data-dragging] {
+    --cmp-ring: inset 0 0 0 1px rgb(255 255 255 / 0.4);
   }
 }

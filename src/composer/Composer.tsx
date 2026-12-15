@@ -19,6 +19,8 @@ type Props = {
   /** Resolves the chat an upload belongs to, creating it on a new chat. */
   uploadContext: () => Promise<{ chat: string; token: string }>;
   upload?: typeof uploadFile;
+  /** Keep the colour beam lit while idle (the new-chat hero). It always runs while the agent works. */
+  glow?: boolean;
 };
 
 type Entry = Pending & { ref?: AttachmentRef; abort?: AbortController };
@@ -39,7 +41,7 @@ function objectUrl(file: File): string | undefined {
 const key = () => `a${++n}`;
 
 /** Text, attachments and the Send ↔ Stop button. */
-export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ status, onSend, onStop, uploadContext, upload = uploadFile }, ref) {
+export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ status, onSend, onStop, uploadContext, upload = uploadFile, glow = false }, ref) {
   const [text, setText] = useState("");
   const [items, setItems] = useState<Entry[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -141,7 +143,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
   }
 
   return (
-    <BorderBeam active={running} colorVariant="mono" theme="auto" strength={0.8} className="rounded-[18px]">
+    <BorderBeam active={running || glow} colorVariant="colorful" theme="auto" strength={running ? 1 : 0.7} className="rounded-[20px]">
     <form
       onSubmit={(e) => {
         e.preventDefault();
@@ -160,7 +162,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
         void addFiles(Array.from(e.dataTransfer.files));
       }}
       aria-busy={running}
-      className={`flex flex-col gap-1 rounded-[18px] border bg-raised p-2.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-colors duration-150 ${dragging ? "border-fg" : "border-rule focus-within:border-muted/60"}`}
+      data-dragging={dragging || undefined}
+      className="composer-card flex min-h-[104px] flex-col gap-1 p-2.5"
     >
       {items.length > 0 && (
         <ul className="flex flex-wrap gap-2 px-1 pt-1">
