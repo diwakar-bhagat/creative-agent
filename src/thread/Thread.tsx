@@ -17,14 +17,16 @@ type Props = {
   onAction: (a: NoticeAction) => void;
   renderInput?: (item: InputItem) => ReactNode;
   footer?: ReactNode;
+  /** Follow new items to the bottom (a live chat). The read-only demo starts at the top. */
+  follow?: boolean;
 };
 
 const STICK_PX = 80;
 
 /** The conversation. Sticks to the bottom as it grows, unless the person has scrolled up to read. */
-export function Thread({ items, onUseInNext, onAction, renderInput, footer }: Props) {
+export function Thread({ items, onUseInNext, onAction, renderInput, footer, follow = true }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
-  const stuck = useRef(true);
+  const stuck = useRef(follow);
 
   useLayoutEffect(() => {
     const el = scroller.current;

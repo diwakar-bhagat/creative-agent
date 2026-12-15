@@ -331,7 +331,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   }, []);
 
   const items = useMemo(() => {
-    const flat = state.turns.flatMap((t) => [t.user as ThreadItem, ...t.items]);
+    const flat = flattenTurns(state.turns);
     return state.notice ? [...flat, state.notice] : flat;
   }, [state.turns, state.notice]);
 
@@ -367,6 +367,21 @@ async function codeOf(res: Response): Promise<CodeError> {
 }
 
 const UPLOAD_TITLE = "New chat";
+
+/**
+ * One list for the thread. fal ids are only unique within a response (and the mock
+ * fixtures reuse them), so each item's id and morph id are namespaced by its turn:
+ * React keys stay unique and a new result never steals an older one's layoutId.
+ */
+export function flattenTurns(turns: Turn[]): ThreadItem[] {
+  return turns.flatMap((t) => [
+    t.user as ThreadItem,
+    ...t.items.map((i): ThreadItem => {
+      const id = `${t.key}:${i.id}`;
+      return "layoutId" in i ? { ...i, id, layoutId: `${t.key}:${i.layoutId}` } : { ...i, id };
+    }),
+  ]);
+}
 
 function titleOf(text: string, attachments: AttachmentRef[]): string {
   const t = text.trim().replace(/\s+/g, " ");

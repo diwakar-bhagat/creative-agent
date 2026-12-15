@@ -16,7 +16,7 @@ export function DemoChat() {
         A recorded example. Nothing here runs live.
         {!DEMO_IS_RECORDED_LIVE && " The media are placeholders until a live run is recorded."}
       </p>
-      <Thread items={DEMO_ITEMS} onUseInNext={() => {}} onAction={() => {}} />
+      <Thread items={DEMO_ITEMS} onUseInNext={() => {}} onAction={() => {}} follow={false} />
     </div>
   );
 }

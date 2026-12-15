@@ -77,3 +77,11 @@ test("empty chat shows starter prompts that fill the composer", async () => {
     expect(screen.getByPlaceholderText("Describe an image or video")).toHaveValue("A product photo of a ceramic coffee cup on a linen table, morning light"),
   );
 });
+
+test("demo items have unique ids and layoutIds", async () => {
+  const { DEMO_ITEMS } = await import("../demo/demo-chat");
+  const ids = DEMO_ITEMS.map((i) => i.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  const layoutIds = DEMO_ITEMS.flatMap((i) => ("layoutId" in i ? [i.layoutId] : []));
+  expect(new Set(layoutIds).size).toBe(layoutIds.length);
+});

@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { chatReducer, initialChat, useChat } from "./useChat";
+import { chatReducer, flattenTurns, initialChat, useChat, type Turn } from "./useChat";
 import { getChat, upsertChat } from "./history";
 import type { StreamEvent, ThreadItem } from "../shared/types";
 
@@ -85,7 +85,7 @@ describe("useChat", () => {
     });
     const { result } = renderHook(() => useChat("c1", { backoffMs: [0, 0, 0] }));
     await waitFor(() => expect(result.current.status).toBe("idle"));
-    await waitFor(() => expect(result.current.items.some((i) => i.id === "a")).toBe(true));
+    await waitFor(() => expect(result.current.items.some((i) => i.id.endsWith(":a"))).toBe(true));
     expect(calls(f, "/messages")).toHaveLength(0);
     expect(calls(f, "/api/responses/r1/stream").length).toBeGreaterThanOrEqual(1);
     expect(String(calls(f, "/api/responses/r1/stream")[0][0])).toContain("chat=c1&token=t1");
@@ -106,7 +106,7 @@ describe("useChat", () => {
     });
     await waitFor(() => expect(result.current.status).toBe("idle"));
     expect(calls(f, "/api/responses/r1/stream")).toHaveLength(1);
-    expect(result.current.items.map((i) => i.id)).toContain("b");
+    expect(result.current.items.some((i) => i.id.endsWith(":b"))).toBe(true);
   });
 
   test("three failed reattaches yield retry notice", async () => {
@@ -174,7 +174,7 @@ describe("useChat", () => {
       push(snap("r1", [text("a", "x")], "finished"));
       end();
     });
-    await waitFor(() => expect(result.current.items.some((i) => i.id === "a")).toBe(true));
+    await waitFor(() => expect(result.current.items.some((i) => i.id.endsWith(":a"))).toBe(true));
     expect(result.current.status).toBe("idle");
   });
 
@@ -191,4 +191,22 @@ describe("useChat", () => {
     expect(result.current.status).toBe("error");
     expect(result.current.items.at(-1)).toMatchObject({ kind: "notice", action: "demo" });
   });
+});
+
+test("flattenTurns keeps ids unique when two runs reuse operation ids", () => {
+  const media = (key: string): Turn => ({
+    key,
+    responseId: key,
+    user: { kind: "user", id: `${key}:user`, text: "x", attachments: [] },
+    items: [
+      { kind: "text", id: "msg_1", text: "hi" },
+      { kind: "image", id: "op_1", layoutId: "op_1", artifactId: "art_1", url: "/a.jpg", mimeType: "image/jpeg" },
+    ],
+  });
+  const flat = flattenTurns([media("r1"), media("r2")]);
+  const ids = flat.map((i) => i.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  const layoutIds = flat.flatMap((i) => ("layoutId" in i ? [i.layoutId] : []));
+  expect(new Set(layoutIds).size).toBe(2);
+  expect(flat.find((i) => i.kind === "image")).toMatchObject({ artifactId: "art_1" });
 });
