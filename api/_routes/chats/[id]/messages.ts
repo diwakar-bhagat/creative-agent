@@ -1,9 +1,9 @@
-import type { AttachmentRef, StreamEvent } from "../../../src/shared/types";
-import { sessionCookie, takeRun, today, type Session } from "../../_lib/auth";
-import { getAgentSource, type AgentSource } from "../../_lib/agent-source";
-import { authorizeChat, body, json, segments, upstreamError } from "../../_lib/http";
-import { pipe, type PipeState } from "../../_lib/pipe";
-import { sseResponse } from "../../_lib/sse";
+import type { AttachmentRef, StreamEvent } from "../../../../src/shared/types";
+import { sessionCookie, takeRun, today, type Session } from "../../../_lib/auth";
+import { getAgentSource, type AgentSource } from "../../../_lib/agent-source";
+import { authorizeChat, body, json, segments, upstreamError } from "../../../_lib/http";
+import { pipe, type PipeState } from "../../../_lib/pipe";
+import { sseResponse } from "../../../_lib/sse";
 
 export const maxDuration = 300;
 

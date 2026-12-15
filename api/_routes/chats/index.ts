@@ -1,6 +1,6 @@
-import { chatToken, json, requireSession } from "../_lib/auth";
-import { getAgentSource } from "../_lib/agent-source";
-import { body, upstreamError } from "../_lib/http";
+import { chatToken, json, requireSession } from "../../_lib/auth";
+import { getAgentSource } from "../../_lib/agent-source";
+import { body, upstreamError } from "../../_lib/http";
 
 /** Create a fal conversation and hand back the token that proves this browser owns it. */
 export async function POST(req: Request): Promise<Response> {

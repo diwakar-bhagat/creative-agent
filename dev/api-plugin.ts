@@ -6,19 +6,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { loadEnv, type Plugin, type ViteDevServer } from "vite";
 
-const ROUTES: [RegExp, string][] = [
-  [/^\/api\/session$/, "api/session.ts"],
-  [/^\/api\/chats$/, "api/chats/index.ts"],
-  [/^\/api\/chats\/[^/]+$/, "api/chats/[id].ts"],
-  [/^\/api\/chats\/[^/]+\/messages$/, "api/chats/[id]/messages.ts"],
-  [/^\/api\/responses\/[^/]+\/stream$/, "api/responses/[id]/stream.ts"],
-  [/^\/api\/responses\/[^/]+\/answer$/, "api/responses/[id]/answer.ts"],
-  [/^\/api\/responses\/[^/]+\/cancel$/, "api/responses/[id]/cancel.ts"],
-  [/^\/api\/uploads$/, "api/uploads.ts"],
-  [/^\/api\/pollo\/runs$/, "api/pollo/runs.ts"],
-  [/^\/api\/pollo\/tasks\/[^/]+$/, "api/pollo/tasks/[id].ts"],
-  [/^\/api\/uploads\/mock-put$/, "api/uploads/mock-put.ts"],
-];
+// Every /api/* request goes through the same router production uses.
+const ROUTER = "api/router.ts";
 
 export function apiPlugin(): Plugin {
   return {
@@ -30,9 +19,8 @@ export function apiPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = (req.url ?? "").split("?")[0];
-        const route = ROUTES.find(([re]) => re.test(path));
-        if (!route) return next();
-        handle(server, route[1], req, res).catch((e) => {
+        if (!path.startsWith("/api/")) return next();
+        handle(server, ROUTER, req, res).catch((e) => {
           console.error(e);
           if (!res.headersSent) res.statusCode = 500;
           res.end();

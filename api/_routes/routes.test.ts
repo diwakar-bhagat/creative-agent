@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { setAgentSource, type AgentSource } from "./_lib/agent-source";
-import guidedFixture from "../fixtures/runs/guided.json";
-import { createMockSource } from "./_lib/mock-source";
+import { setAgentSource, type AgentSource } from "../_lib/agent-source";
+import guidedFixture from "../../fixtures/runs/guided.json";
+import { createMockSource } from "../_lib/mock-source";
 import { POST as postSession } from "./session";
 import { POST as postChat } from "./chats/index";
 import { GET as getChat } from "./chats/[id]";
@@ -12,8 +12,8 @@ import { POST as postAnswer } from "./responses/[id]/answer";
 import { POST as postCancel } from "./responses/[id]/cancel";
 import { POST as postPolloRun } from "./pollo/runs";
 import { GET as getPolloTask } from "./pollo/tasks/[id]";
-import { createMockPollo, setPolloClient, type PolloClient } from "./_lib/pollo";
-import { COPY, type AgentSnapshot, type StreamEvent } from "../src/shared/types";
+import { createMockPollo, setPolloClient, type PolloClient } from "../_lib/pollo";
+import { COPY, type AgentSnapshot, type StreamEvent } from "../../src/shared/types";
 
 const B = "http://localhost";
 

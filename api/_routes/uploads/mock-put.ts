@@ -3,8 +3,8 @@
  * and serves them back. A deployment never serves it (its functions don't share memory, and
  * an open file store on the app's own origin would be an XSS hole).
  */
-import { readSession } from "../_lib/auth";
-import { overLimit, uploadKind } from "../../src/shared/limits";
+import { readSession } from "../../_lib/auth";
+import { overLimit, uploadKind } from "../../../src/shared/limits";
 
 const g = globalThis as { __mockFiles?: Map<string, { type: string; bytes: ArrayBuffer }> };
 const files = (g.__mockFiles ??= new Map());

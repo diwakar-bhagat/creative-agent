@@ -4,8 +4,8 @@
  * The endpoint and body match @fal-ai/client@1.11.0-alpha.4 src/storage.js initiateUpload.
  */
 import { randomUUID } from "node:crypto";
-import { overLimit, uploadKind } from "../src/shared/limits";
-import { authorizeChat, body, json } from "./_lib/http";
+import { overLimit, uploadKind } from "../../src/shared/limits";
+import { authorizeChat, body, json } from "../_lib/http";
 
 const INITIATE = "https://rest.fal.ai/storage/upload/initiate?storage_type=fal-cdn-v3";
 

@@ -1,0 +1,68 @@
+/**
+ * The one server function. Vercel's Hobby plan allows 12 functions a deployment, so every
+ * /api/* request is rewritten here (vercel.json) and handed to its route in api/_routes,
+ * which Vercel leaves alone because of the underscore. The dev server routes through here too.
+ */
+import * as chat from "./_routes/chats/[id]";
+import * as messages from "./_routes/chats/[id]/messages";
+import * as chats from "./_routes/chats/index";
+import * as polloRuns from "./_routes/pollo/runs";
+import * as polloTask from "./_routes/pollo/tasks/[id]";
+import * as answer from "./_routes/responses/[id]/answer";
+import * as cancel from "./_routes/responses/[id]/cancel";
+import * as stream from "./_routes/responses/[id]/stream";
+import * as session from "./_routes/session";
+import * as uploads from "./_routes/uploads";
+import * as mockPut from "./_routes/uploads/mock-put";
+
+type Handler = (req: Request) => Promise<Response>;
+type Route = Partial<Record<"GET" | "POST" | "PUT", Handler>>;
+
+// The longest run (a message, a re-attach) streams for up to five minutes.
+export const maxDuration = 300;
+
+const ROUTES: [RegExp, Route][] = [
+  [/^\/api\/session$/, session],
+  [/^\/api\/chats$/, chats],
+  [/^\/api\/chats\/[^/]+$/, chat],
+  [/^\/api\/chats\/[^/]+\/messages$/, messages],
+  [/^\/api\/responses\/[^/]+\/stream$/, stream],
+  [/^\/api\/responses\/[^/]+\/answer$/, answer],
+  [/^\/api\/responses\/[^/]+\/cancel$/, cancel],
+  [/^\/api\/uploads$/, uploads],
+  [/^\/api\/uploads\/mock-put$/, mockPut],
+  [/^\/api\/pollo\/runs$/, polloRuns],
+  [/^\/api\/pollo\/tasks\/[^/]+$/, polloTask],
+];
+
+/** The request as the route expects it: the path the browser asked for, without __path. */
+function original(req: Request): Request {
+  const url = new URL(req.url);
+  const rewritten = url.searchParams.get("__path");
+  if (rewritten === null) return req;
+  url.searchParams.delete("__path");
+  url.pathname = `/api/${rewritten}`;
+  const hasBody = req.method !== "GET" && req.method !== "HEAD";
+  return new Request(url, {
+    method: req.method,
+    headers: req.headers,
+    body: hasBody ? req.body : undefined,
+    signal: req.signal,
+    // @ts-expect-error Node needs duplex for a streamed body
+    duplex: hasBody ? "half" : undefined,
+  });
+}
+
+async function dispatch(incoming: Request): Promise<Response> {
+  const req = original(incoming);
+  const path = new URL(req.url).pathname;
+  const route = ROUTES.find(([re]) => re.test(path))?.[1];
+  if (!route) return Response.json({ code: "not-found" }, { status: 404 });
+  const fn = route[req.method as keyof Route];
+  if (!fn) return new Response(null, { status: 405 });
+  return fn(req);
+}
+
+export const GET = dispatch;
+export const POST = dispatch;
+export const PUT = dispatch;

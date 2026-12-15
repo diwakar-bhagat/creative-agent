@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, expect, test } from "vitest";
-import { chatToken, sessionCookie } from "./_lib/auth";
+import { chatToken, sessionCookie } from "../_lib/auth";
 import { POST } from "./uploads";
 import { GET as getPut, PUT } from "./uploads/mock-put";
 

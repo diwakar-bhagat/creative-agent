@@ -1,8 +1,8 @@
-import { POLLO_MODELS, priceShots, validShot, type PolloShot } from "../../src/shared/pollo-models";
-import { sessionCookie, taskTicket, takeRun, today } from "../_lib/auth";
-import { SAFETY_CAP_USD } from "../_lib/agent-source";
-import { authorizeChat, body, json, upstreamError } from "../_lib/http";
-import { getPolloClient } from "../_lib/pollo";
+import { POLLO_MODELS, priceShots, validShot, type PolloShot } from "../../../src/shared/pollo-models";
+import { sessionCookie, taskTicket, takeRun, today } from "../../_lib/auth";
+import { SAFETY_CAP_USD } from "../../_lib/agent-source";
+import { authorizeChat, body, json, upstreamError } from "../../_lib/http";
+import { getPolloClient } from "../../_lib/pollo";
 
 const MAX_SHOTS = 4;
 
