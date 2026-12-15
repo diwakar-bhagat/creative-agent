@@ -1,0 +1,30 @@
+{
+  "delayMs": 500,
+  "snapshots": [
+    {
+      "id": "resp_credit",
+      "status": "in_progress",
+      "output": [],
+      "error": null,
+      "fal": {
+        "conversation_id": "conv_mock",
+        "phase": "running",
+        "activities": []
+      }
+    },
+    {
+      "id": "resp_credit",
+      "status": "failed",
+      "output": [],
+      "error": {
+        "code": "insufficient_credit",
+        "message": "Insufficient balance."
+      },
+      "fal": {
+        "conversation_id": "conv_mock",
+        "phase": "finished",
+        "activities": []
+      }
+    }
+  ]
+}

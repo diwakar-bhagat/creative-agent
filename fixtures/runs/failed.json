@@ -1,0 +1,89 @@
+{
+  "delayMs": 500,
+  "snapshots": [
+    {
+      "id": "resp_failed",
+      "status": "in_progress",
+      "output": [
+        {
+          "id": "msg_1",
+          "type": "message",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "I'll make the image now.",
+              "annotations": []
+            }
+          ]
+        },
+        {
+          "id": "op_1",
+          "type": "fal.operation",
+          "kind": "generation",
+          "name": "Image",
+          "model": "flux/dev",
+          "status": "in_progress",
+          "artifact_ids": [],
+          "error": null,
+          "progress": {
+            "completed": 1,
+            "total": 4
+          }
+        }
+      ],
+      "error": null,
+      "fal": {
+        "conversation_id": "conv_mock",
+        "phase": "running",
+        "activities": []
+      }
+    },
+    {
+      "id": "resp_failed",
+      "status": "failed",
+      "output": [
+        {
+          "id": "msg_1",
+          "type": "message",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "I'll make the image now.",
+              "annotations": []
+            }
+          ]
+        },
+        {
+          "id": "op_1",
+          "type": "fal.operation",
+          "kind": "generation",
+          "name": "Image",
+          "model": "flux/dev",
+          "status": "failed",
+          "artifact_ids": [],
+          "error": {
+            "code": "generation_failed",
+            "message": "The model returned an error."
+          },
+          "progress": {
+            "completed": 1,
+            "total": 4
+          }
+        }
+      ],
+      "error": {
+        "code": "generation_failed",
+        "message": "The model returned an error."
+      },
+      "fal": {
+        "conversation_id": "conv_mock",
+        "phase": "finished",
+        "activities": []
+      }
+    }
+  ]
+}

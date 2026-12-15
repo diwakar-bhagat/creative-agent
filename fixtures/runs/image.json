@@ -1,0 +1,308 @@
+{
+  "delayMs": 500,
+  "snapshots": [
+    {
+      "id": "resp_image",
+      "status": "queued",
+      "output": [],
+      "error": null,
+      "fal": {
+        "conversation_id": "conv_mock",
+        "phase": "queued",
+        "activities": []
+      }
+    },
+    {
+      "id": "resp_image",
+      "status": "in_progress",
+      "output": [],
+      "error": null,
+      "fal": {
+        "conversation_id": "conv_mock",
+        "phase": "running",
+        "activities": [
+          {
+            "id": "act_1",
+            "turn_id": "turn_1",
+            "label": "Reading the request",
+            "kind": "reasoning",
+            "status": "running",
+            "started_at": 1765800000000,
+            "content": ""
+          }
+        ]
+      }
+    },
+    {
+      "id": "resp_image",
+      "status": "in_progress",
+      "output": [
+        {
+          "id": "msg_1",
+          "type": "message",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "I'll make one image: a ceramic cup on linen, soft morning light from the left.",
+              "annotations": []
+            }
+          ]
+        },
+        {
+          "id": "op_1",
+          "type": "fal.operation",
+          "kind": "generation",
+          "name": "Image",
+          "model": "flux/dev",
+          "status": "in_progress",
+          "artifact_ids": [],
+          "error": null,
+          "progress": {
+            "completed": 0,
+            "total": 4
+          }
+        }
+      ],
+      "error": null,
+      "fal": {
+        "conversation_id": "conv_mock",
+        "phase": "running",
+        "activities": [
+          {
+            "id": "act_1",
+            "turn_id": "turn_1",
+            "label": "Reading the request",
+            "kind": "reasoning",
+            "status": "completed",
+            "started_at": 1765800000000,
+            "duration_ms": 1200,
+            "content": ""
+          },
+          {
+            "id": "act_2",
+            "turn_id": "turn_1",
+            "label": "Choosing a model",
+            "kind": "tool",
+            "status": "completed",
+            "started_at": 1765800000000,
+            "duration_ms": 800,
+            "node": "search"
+          }
+        ]
+      }
+    },
+    {
+      "id": "resp_image",
+      "status": "in_progress",
+      "output": [
+        {
+          "id": "msg_1",
+          "type": "message",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "I'll make one image: a ceramic cup on linen, soft morning light from the left.",
+              "annotations": []
+            }
+          ]
+        },
+        {
+          "id": "op_1",
+          "type": "fal.operation",
+          "kind": "generation",
+          "name": "Image",
+          "model": "flux/dev",
+          "status": "in_progress",
+          "artifact_ids": [],
+          "error": null,
+          "progress": {
+            "completed": 2,
+            "total": 4
+          }
+        }
+      ],
+      "error": null,
+      "fal": {
+        "conversation_id": "conv_mock",
+        "phase": "running",
+        "activities": [
+          {
+            "id": "act_1",
+            "turn_id": "turn_1",
+            "label": "Reading the request",
+            "kind": "reasoning",
+            "status": "completed",
+            "started_at": 1765800000000,
+            "duration_ms": 1200,
+            "content": ""
+          },
+          {
+            "id": "act_2",
+            "turn_id": "turn_1",
+            "label": "Choosing a model",
+            "kind": "tool",
+            "status": "completed",
+            "started_at": 1765800000000,
+            "duration_ms": 800,
+            "node": "search"
+          }
+        ]
+      }
+    },
+    {
+      "id": "resp_image",
+      "status": "in_progress",
+      "output": [
+        {
+          "id": "msg_1",
+          "type": "message",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "I'll make one image: a ceramic cup on linen, soft morning light from the left.",
+              "annotations": []
+            }
+          ]
+        },
+        {
+          "id": "op_1",
+          "type": "fal.operation",
+          "kind": "generation",
+          "name": "Image",
+          "model": "flux/dev",
+          "status": "in_progress",
+          "artifact_ids": [],
+          "error": null,
+          "progress": {
+            "completed": 3,
+            "total": 4
+          }
+        }
+      ],
+      "error": null,
+      "fal": {
+        "conversation_id": "conv_mock",
+        "phase": "running",
+        "activities": [
+          {
+            "id": "act_1",
+            "turn_id": "turn_1",
+            "label": "Reading the request",
+            "kind": "reasoning",
+            "status": "completed",
+            "started_at": 1765800000000,
+            "duration_ms": 1200,
+            "content": ""
+          },
+          {
+            "id": "act_2",
+            "turn_id": "turn_1",
+            "label": "Choosing a model",
+            "kind": "tool",
+            "status": "completed",
+            "started_at": 1765800000000,
+            "duration_ms": 800,
+            "node": "search"
+          }
+        ]
+      }
+    },
+    {
+      "id": "resp_image",
+      "status": "completed",
+      "output": [
+        {
+          "id": "msg_1",
+          "type": "message",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "I'll make one image: a ceramic cup on linen, soft morning light from the left.",
+              "annotations": []
+            }
+          ]
+        },
+        {
+          "id": "op_1",
+          "type": "fal.operation",
+          "kind": "generation",
+          "name": "Image",
+          "model": "flux/dev",
+          "status": "completed",
+          "artifact_ids": [
+            "art_1"
+          ],
+          "error": null,
+          "progress": {
+            "completed": 4,
+            "total": 4
+          }
+        },
+        {
+          "id": "art_1",
+          "type": "fal.artifact",
+          "kind": "media",
+          "media_type": "image",
+          "revision": 1,
+          "produced_by": "op_1",
+          "files": [
+            {
+              "role": "primary",
+              "url": "/fixtures/media/sample.jpg",
+              "mime_type": "image/jpeg",
+              "url_expires_at": null
+            }
+          ]
+        },
+        {
+          "id": "msg_2",
+          "type": "message",
+          "role": "assistant",
+          "status": "completed",
+          "content": [
+            {
+              "type": "output_text",
+              "text": "Here it is. Ask for changes, or use it in the next message to animate it.",
+              "annotations": []
+            }
+          ]
+        }
+      ],
+      "error": null,
+      "fal": {
+        "conversation_id": "conv_mock",
+        "phase": "finished",
+        "activities": [
+          {
+            "id": "act_1",
+            "turn_id": "turn_1",
+            "label": "Reading the request",
+            "kind": "reasoning",
+            "status": "completed",
+            "started_at": 1765800000000,
+            "duration_ms": 1200,
+            "content": ""
+          },
+          {
+            "id": "act_2",
+            "turn_id": "turn_1",
+            "label": "Choosing a model",
+            "kind": "tool",
+            "status": "completed",
+            "started_at": 1765800000000,
+            "duration_ms": 800,
+            "node": "search"
+          }
+        ]
+      }
+    }
+  ]
+}
