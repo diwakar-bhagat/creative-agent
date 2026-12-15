@@ -12,6 +12,8 @@ export type Session = {
   activeResponseId?: string;
   /** The last response sent in Guided mode: only its plan may wait for a priced approval. */
   guidedResponseId?: string;
+  /** Shot cards this session has run on Pollo ("responseId:inputRequestId"), newest last. */
+  polloShots?: string[];
 };
 
 export const COOKIE = "ca_session";

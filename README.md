@@ -56,7 +56,7 @@ You need **Node 22.22 or newer**. The fal client needs it.
 npm i
 cp .env.example .env.local   # then fill in the values below
 npm run dev                  # http://localhost:5173, with the API served by Vite
-npm test                     # 175 tests: snapshot mapper, API routes, Pollo, hooks and components
+npm test                     # 180 tests: snapshot mapper, API routes, Pollo, hooks and components
 npm run build                # type check, client build, and a check that the server loads as Vercel runs it
 npm run check-key            # free check that FAL_KEY can reach the Agent API (spends nothing)
 ```
@@ -142,7 +142,8 @@ and the app says "That chat isn't in this browser". Mock uploads only work local
   empty. Login fixes it.
 - **The rate guard is cookie-based.** Replaying an old session cookie resets the day's count.
   Paired with the $0.25 cap and private invite codes, the worst case stays small.
-- **A Pollo card uses two of the day's runs:** one for the guided message, one for Pollo.
-- **No guard against the same card running twice on Pollo** from two tabs at once.
+- **A card runs on Pollo once per session.** The session cookie remembers the last 10 cards it
+  ran, and a guided card's Pollo run uses the run its message already took. Two tabs that each
+  hold an older copy of the cookie could still both run the same card.
 - **Live uploads are untested.** If fal's storage refuses the browser's origin (CORS), uploads
   will fail until a small proxy route is added.

@@ -31,6 +31,8 @@ const ERROR_TEXT: Record<string, string> = {
   "out-of-credit": "Pollo is out of credit for this demo.",
   "daily-limit": "You've used today's 5 runs. Come back tomorrow, or watch the demo chat.",
   "over-cap": "That would cost over $0.25, the demo limit.",
+  "already-run": "This card already ran on Pollo.",
+  "bad-shot": "Check each prompt, then try again.",
 };
 
 function readAll(): Record<string, PolloRun[]> {
@@ -136,7 +138,7 @@ export function usePolloRuns(chatId: string | undefined) {
             const b = (await res.json()) as Partial<PolloRun>;
             if (b.status === "succeed" && typeof b.url === "string") {
               patch = { status: "succeed", url: b.url, mimeType: b.mimeType, costUsd: b.costUsd ?? POLLO_MODELS[r.modelId].priceUsd };
-            } else if (b.status === "failed") patch = { status: "failed", error: b.error || COPY.failed };
+            } else if (b.status === "failed") patch = { status: "failed", error: COPY.failed };
             else if (late) patch = { status: "failed", error: COPY.failed };
             else setLive(true);
           }
@@ -150,10 +152,16 @@ export function usePolloRuns(chatId: string | undefined) {
         }
       }
     }
-    const t = setInterval(() => void poll(), POLL_MS);
+    // The next poll waits for this one to finish, so a slow reply never stacks requests.
+    let t: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      await poll();
+      if (!stopped) t = setTimeout(() => void tick(), POLL_MS);
+    };
+    t = setTimeout(() => void tick(), POLL_MS);
     return () => {
       stopped = true;
-      clearInterval(t);
+      clearTimeout(t);
     };
   }, [chatId, processing, update]);
 
@@ -164,7 +172,7 @@ export function usePolloRuns(chatId: string | undefined) {
       const res = await fetch("/api/pollo/runs", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chatId, token: meta.token, shots }),
+        body: JSON.stringify({ chatId, token: meta.token, shots, shot: { responseId: shot.responseId, inputRequestId: shot.inputRequestId } }),
       });
       const b = (await res.json().catch(() => ({}))) as {
         code?: string;

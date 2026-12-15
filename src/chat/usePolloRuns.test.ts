@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { upsertChat } from "./history";
-import { POLL_MS, TIMEOUT_MS, usePolloRuns, withPollo, type PolloRun } from "./usePolloRuns";
+import { POLL_MS, TIMEOUT_MS, polloErrorText, usePolloRuns, withPollo, type PolloRun } from "./usePolloRuns";
 import { COPY, type ThreadItem } from "../shared/types";
 
 const shot: Extract<ThreadItem, { kind: "shot" }> = {
@@ -59,7 +59,7 @@ describe("usePolloRuns", () => {
       await result.current.start(shot, shots);
     });
     const body = JSON.parse(String((f.mock.calls[0][1] as RequestInit).body));
-    expect(body).toEqual({ chatId: "c1", token: "tok", shots });
+    expect(body).toEqual({ chatId: "c1", token: "tok", shots, shot: { responseId: "r1", inputRequestId: "ir_shot" } });
     expect(result.current.items(shot).map((i) => i.kind)).toEqual(["operation", "operation"]);
     expect(result.current.live).toBe(true);
     await waitFor(() => expect(result.current.items(shot).map((i) => i.kind)).toEqual(["image", "video"]), { timeout: POLL_MS * 3 + 2000 });
@@ -109,6 +109,43 @@ describe("usePolloRuns", () => {
     await waitFor(() => expect(result.current.items(shot)[0]).toMatchObject({ kind: "image", url: "/late.jpg" }), { timeout: POLL_MS + 2000 });
   }, 10000);
 
+  test("Pollo's own failure text is never shown; the app's is", async () => {
+    stubFetch((u) => (u.includes("/api/pollo/tasks/") ? jsonRes({ status: "failed", error: "upstream moderation code 4417" }) : undefined));
+    const { result } = renderHook(() => usePolloRuns("c1"));
+    await act(async () => {
+      await result.current.start(shot, shots);
+    });
+    await waitFor(() => expect(result.current.items(shot)[0]).toMatchObject({ kind: "notice", text: COPY.failed }), { timeout: POLL_MS + 2000 });
+  }, 10000);
+
+  test("polls never overlap: a slow status reply holds the next poll", async () => {
+    let inFlight = 0;
+    let most = 0;
+    stubFetch((u) => {
+      if (!u.includes("/api/pollo/tasks/")) return undefined;
+      inFlight++;
+      most = Math.max(most, inFlight);
+      return undefined;
+    });
+    type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+    const slow = globalThis.fetch as unknown as ReturnType<typeof vi.fn<Fetch>>;
+    const inner = slow.getMockImplementation()!;
+    slow.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await inner(input, init);
+      if (String(input).includes("/api/pollo/tasks/")) {
+        await new Promise((r) => setTimeout(r, POLL_MS * 1.5));
+        inFlight--;
+      }
+      return res;
+    });
+    const { result } = renderHook(() => usePolloRuns("c1"));
+    await act(async () => {
+      await result.current.start(shot, shots);
+    });
+    await new Promise((r) => setTimeout(r, POLL_MS * 3.2));
+    expect(most).toBe(1);
+  }, 15000);
+
   test("a refused card throws its code and stores nothing", async () => {
     stubFetch((u) => (u === "/api/pollo/runs" ? jsonRes({ code: "daily-limit" }, 429) : undefined));
     const { result } = renderHook(() => usePolloRuns("c1"));
@@ -142,4 +179,9 @@ test("results stay with their shot when the shot's id changes after a reload", a
   const reloaded = { ...shot, id: "r1:blk_plan" };
   expect(result.current.has(reloaded)).toBe(true);
   expect(withPollo([reloaded], result.current.items).map((i) => i.kind)).toEqual(["shot", "operation", "operation"]);
+});
+
+test("every refusal the server can give has its own words", () => {
+  expect(polloErrorText("already-run")).toBe("This card already ran on Pollo.");
+  expect(polloErrorText("bad-shot")).toBe("Check each prompt, then try again.");
 });
