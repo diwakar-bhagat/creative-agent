@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { QuestionCard } from "./QuestionCard";
@@ -143,7 +143,45 @@ describe("shot card", () => {
     expect(h.onRunPollo).toHaveBeenCalledWith(expect.objectContaining({ id: "blk_plan" }), [
       { modelId: "nano-banana-2", prompt: "A black cup on slate", aspect: "16:9" },
       { modelId: "gpt-image-2", prompt: "The glazed rim", aspect: "1:1" },
+    ], [
+      { step: 0, take: 0, of: 1 },
+      { step: 1, take: 0, of: 1 },
     ]);
+  });
+
+  const oneImage = () => shot({ steps: [shot().steps[0]] });
+  const takes = (step: string) => screen.getByRole("radiogroup", { name: `Takes for ${step}` });
+
+  test("an image step on Pollo offers 1 to 3 takes and prices them", async () => {
+    const h = handlers();
+    render(<ShotCard item={oneImage()} {...h} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));
+    await userEvent.click(within(takes("Hero image")).getByRole("radio", { name: "3" }));
+    await userEvent.click(screen.getByRole("button", { name: "Run on Pollo · 3 takes · $0.20" }));
+    const s = { modelId: "nano-banana-2", prompt: "A white cup on oak", aspect: "1:1" };
+    expect(h.onRunPollo).toHaveBeenCalledWith(expect.anything(), [s, s, s], [0, 1, 2].map((take) => ({ step: 0, take, of: 3 })));
+  });
+
+  test("a video step has no takes control", async () => {
+    render(<ShotCard item={shot({ steps: [{ id: "st_v", label: "Spin", prompt: "The cup turns", kind: "video" }] })} {...handlers()} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));
+    expect(screen.queryByRole("radiogroup", { name: "Takes for Spin" })).toBeNull();
+  });
+
+  test("more than 4 shots disables Run with its reason", async () => {
+    render(<ShotCard item={shot()} {...handlers()} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Model for Hero image" }), "gpt-image-2");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Model for Close-up" }), "gpt-image-2");
+    await userEvent.click(within(takes("Hero image")).getByRole("radio", { name: "3" }));
+    await userEvent.click(within(takes("Close-up")).getByRole("radio", { name: "2" }));
+    expect(screen.getByRole("button", { name: /^Run on Pollo/ })).toBeDisabled();
+    expect(screen.getByText("4 shots a card at most")).toBeInTheDocument();
+  });
+
+  test("fal hides takes", () => {
+    render(<ShotCard item={shot()} {...handlers()} />);
+    expect(screen.queryByRole("radiogroup", { name: /^Takes for/ })).toBeNull();
   });
 
   test("Pollo: an image plus a video is over the cap", async () => {

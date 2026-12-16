@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { MAX_PROMPT, POLLO_MODELS, modelsFor, priceShots, type PolloModelId, type PolloShot } from "../shared/pollo-models";
 import type { ThreadItem } from "../shared/types";
+import type { TakeLayout } from "../chat/usePolloRuns";
 import { Button } from "../ui/Button";
 import { Segmented } from "../ui/Segmented";
 
@@ -10,7 +11,7 @@ type Engine = "fal" | "pollo";
 type Props = {
   item: Item;
   onRunFal: (item: Item) => Promise<void>;
-  onRunPollo: (item: Item, shots: PolloShot[]) => Promise<void>;
+  onRunPollo: (item: Item, shots: PolloShot[], layout: TakeLayout[]) => Promise<void>;
   onCancel: (item: Item) => Promise<void>;
   /** This shot was sent to Pollo (its fal approval reads as rejected). */
   pollo?: boolean;
@@ -18,6 +19,13 @@ type Props = {
 
 /** Must match SAFETY_CAP_USD on the server, which checks again. */
 const CAP_USD = 0.25;
+/** Must match MAX_SHOTS in api/_routes/pollo/runs.ts. */
+const MAX_SHOTS = 4;
+const TAKES = [
+  { value: "1" as const, label: "1" },
+  { value: "2" as const, label: "2" },
+  { value: "3" as const, label: "3" },
+];
 const ENGINES = [
   { value: "fal" as const, label: "fal" },
   { value: "pollo" as const, label: "Pollo" },
@@ -26,12 +34,12 @@ const ENGINES = [
 const money = (n: number) => `$${n.toFixed(2)}`;
 const KIND_LABEL = { image: "Image", video: "Video", other: "Other" } as const;
 
-type Draft = { prompt: string; modelId?: PolloModelId; aspect?: string };
+type Draft = { prompt: string; modelId?: PolloModelId; aspect?: string; takes: number };
 
 function initialDrafts(item: Item): Draft[] {
   return item.steps.map((s) => {
     const modelId = s.kind === "other" ? undefined : modelsFor(s.kind)[0];
-    return { prompt: s.prompt.slice(0, MAX_PROMPT), modelId, aspect: modelId ? POLLO_MODELS[modelId].aspects[0] : undefined };
+    return { prompt: s.prompt.slice(0, MAX_PROMPT), modelId, aspect: modelId ? POLLO_MODELS[modelId].aspects[0] : undefined, takes: 1 };
   });
 }
 
@@ -63,9 +71,18 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false }
   }
 
   const blocked = item.steps.find((s) => s.kind === "other");
-  const shots: PolloShot[] = drafts.flatMap((d) =>
-    d.modelId && d.aspect ? [{ modelId: d.modelId, prompt: d.prompt.trim(), aspect: d.aspect }] : [],
-  );
+  // Each take is the same shot sent again; the layout says which step and take each one is.
+  const shots: PolloShot[] = [];
+  const layout: TakeLayout[] = [];
+  drafts.forEach((d, step) => {
+    if (!d.modelId || !d.aspect) return;
+    const of = POLLO_MODELS[d.modelId].kind === "image" ? d.takes : 1;
+    for (let take = 0; take < of; take++) {
+      shots.push({ modelId: d.modelId, prompt: d.prompt.trim(), aspect: d.aspect });
+      layout.push({ step, take, of });
+    }
+  });
+  const takeCount = shots.length > drafts.length ? shots.length : 0;
   const polloPrice = blocked ? 0 : priceShots(shots);
   const empty = drafts.some((d) => !d.prompt.trim());
 
@@ -73,6 +90,7 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false }
   if (engine === "fal") {
     if (item.estimateUsd !== undefined && item.estimateUsd > CAP_USD) reason = "Over the $0.25 limit for this demo";
   } else if (blocked) reason = `Pollo can't make the ${blocked.label} step`;
+  else if (shots.length > MAX_SHOTS) reason = "4 shots a card at most";
   else if (polloPrice > CAP_USD) reason = "Over the $0.25 limit for this demo";
   else if (empty) reason = "Every step needs a prompt";
 
@@ -89,7 +107,7 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false }
     setFailed(false);
     try {
       if (kind === "fal") await onRunFal(item);
-      else if (kind === "pollo") await onRunPollo(item, shots);
+      else if (kind === "pollo") await onRunPollo(item, shots, layout);
       else await onCancel(item);
       setDone(kind);
     } catch {
@@ -154,6 +172,14 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false }
                         </option>
                       ))}
                     </select>
+                    {POLLO_MODELS[d.modelId].kind === "image" && (
+                      <Segmented
+                        label={`Takes for ${s.label}`}
+                        options={TAKES}
+                        value={String(d.takes) as "1" | "2" | "3"}
+                        onChange={(v) => patch(i, { takes: Number(v) })}
+                      />
+                    )}
                   </div>
                 </>
               )}
@@ -169,7 +195,11 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false }
             Cancel
           </Button>
           <Button tone="primary" disabled={!!reason} onClick={() => void act(engine)}>
-            {engine === "fal" ? "Run on fal" : blocked ? "Run on Pollo" : `Run on Pollo · ${money(polloPrice)}`}
+            {engine === "fal"
+              ? "Run on fal"
+              : blocked
+                ? "Run on Pollo"
+                : `Run on Pollo · ${takeCount ? `${takeCount} takes · ` : ""}${money(polloPrice)}`}
           </Button>
         </span>
       </div>

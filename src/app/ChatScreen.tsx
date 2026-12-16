@@ -106,10 +106,10 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
                   onRunFal={(s) => chat.answer(s, { kind: "approval", decision: "approve" }, `fal-${s.inputRequestId}`)}
                   onCancel={(s) => chat.answer(s, { kind: "approval", decision: "reject" }, `cancel-${s.inputRequestId}`)}
                   pollo={pollo.has(item)}
-                  onRunPollo={async (s, shots) => {
+                  onRunPollo={async (s, shots, layout) => {
                     // Pollo first: if it refuses, fal's plan is still there to run.
                     try {
-                      await pollo.start(s, shots);
+                      await pollo.start(s, shots, { layout });
                     } catch (e) {
                       setToast(polloErrorText(e instanceof PolloError ? e.code : "upstream"));
                       throw e;
