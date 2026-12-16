@@ -181,3 +181,12 @@ test("inside a takes row the caption is short but keeps full names", () => {
   expect(screen.getAllByRole("button", { name: "Use in next message" })).toHaveLength(3);
   expect(screen.getAllByRole("button", { name: "New aspect" })).toHaveLength(3);
 });
+
+test("a takes row stays mounted when its first take finishes", () => {
+  const op: ThreadItem = { kind: "operation", id: "pollo-op:t1", name: "Image", model: "Pollo · Nano Banana 2", status: "in_progress", take: { group: "r1:ir:0", index: 0, of: 3, kept: false, taskId: "t1" } };
+  const items = (first: ThreadItem) => [first, take(2), take(3)];
+  const { rerender, container } = render(<Thread items={items(op)} onUseInNext={() => {}} onAction={() => {}} />);
+  const before = container.querySelectorAll('[data-kind="image"]')[0];
+  rerender(<Thread items={items(take(1))} onUseInNext={() => {}} onAction={() => {}} />);
+  expect(container.querySelectorAll('[data-kind="image"]')[1]).toBe(before);
+});

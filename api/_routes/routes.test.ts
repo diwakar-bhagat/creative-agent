@@ -327,6 +327,18 @@ describe("pollo", () => {
     expect(await again.json()).toEqual({ code: "already-run" });
   });
 
+  test("only one card per guided message rides on its run", async () => {
+    const cookie = await login();
+    const chat = await newChat(cookie);
+    const m = await postMessage(post(`/api/chats/${chat.id}/messages`, { token: chat.token, text: "a ceramic cup", attachments: [], guided: true }, cookie));
+    const rid = ((await events(m)).at(-1) as { responseId: string }).responseId;
+    const r1 = await postPolloRun(post("/api/pollo/runs", { chatId: chat.id, token: chat.token, shots: [img], shot: { responseId: rid, inputRequestId: "ir_shot" } }, cookieOf(m)));
+    expect(sessionOf(r1).runs).toBe(1);
+    const r2 = await postPolloRun(post("/api/pollo/runs", { chatId: chat.id, token: chat.token, shots: [img], shot: { responseId: rid, inputRequestId: "ir_made_up" } }, cookieOf(r1)));
+    expect(r2.status).toBe(200);
+    expect(sessionOf(r2).runs).toBe(2);
+  });
+
   test("a card from a run this session didn't send guided still takes a run", async () => {
     const cookie = await login();
     const chat = await newChat(cookie);

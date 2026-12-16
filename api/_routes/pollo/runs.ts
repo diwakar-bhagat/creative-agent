@@ -31,7 +31,9 @@ export async function POST(req: Request): Promise<Response> {
       : null;
   if (card && s.polloShots?.includes(card.key)) return json({ code: "already-run" }, 409);
   let next: Session;
-  if (card && s.guidedResponseId === card.responseId) next = s;
+  // Only the first card under a guided message rides on its run: a made-up approval id gets none.
+  const firstOfMessage = !s.polloShots?.some((k) => k.startsWith(`${card?.responseId}:`));
+  if (card && s.guidedResponseId === card.responseId && firstOfMessage) next = s;
   else {
     const taken = takeRun(s, today());
     if (!taken.ok) return json({ code: "daily-limit" }, 429);

@@ -40,7 +40,9 @@ function rows(items: ThreadItem[]): Row[] {
     const t = takeOf(item);
     const last = out[out.length - 1];
     if (t && last && "takes" in last && takeOf(last.takes[0])?.group === t.group) last.takes.push(item as Take);
-    else if (t) out.push({ key: `takes:${item.id}`, takes: [item as Take] });
+    // Keyed by the group, not the first take: its id changes when it finishes, and a new key
+    // would remount the row and replay its siblings' build-up.
+    else if (t) out.push({ key: `takes:${t.group}`, takes: [item as Take] });
     else out.push({ key: item.id, item });
   }
   return out;
