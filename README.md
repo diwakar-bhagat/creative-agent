@@ -61,7 +61,7 @@ You need **Node 22.22 or newer**. The fal client needs it.
 npm i
 cp .env.example .env.local   # then fill in the values below
 npm run dev                  # http://localhost:5173, with the API served by Vite
-npm test                     # 205 tests: snapshot mapper, API routes, Pollo, hooks and components
+npm test                     # 204 tests: snapshot mapper, API routes, Pollo, hooks and components
 npm run build                # type check, client build, and a check that the server loads as Vercel runs it
 npm run check-key            # free check that FAL_KEY can reach the Agent API (spends nothing)
 ```
