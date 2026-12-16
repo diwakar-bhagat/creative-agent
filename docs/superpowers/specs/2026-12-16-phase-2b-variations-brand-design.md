@@ -1,8 +1,8 @@
 # Phase 2b: takes, a new aspect, and the brand kit
 
 Date: 2026-12-16. Part of [the product direction](2026-12-16-product-direction-design.md), Phase 2.
-**Status: draft, waiting for the user's review.** Written while the user was away. Nothing in
-it is built yet. Every call marked "my call" is open to change.
+**Status: approved** by the user ("Looks right", 2026-12-16), with the three questions below
+answered by my proposals.
 
 ## Intent
 
@@ -25,8 +25,8 @@ another audience, the refine actions below change first.
 - **Takes side by side.** Results of one step show in a row of up to 3, not stacked. Each take
   has "Keep" and its index ("Take 2 of 3"). Keeping one dims the others; nothing is deleted.
   Kept takes are what the rail counts as "made" and what "Use in next message" picks first.
-- **New aspect from a result.** On a Pollo image result, a "New aspect" menu (1:1, 4:5, 9:16,
-  16:9). It sends the same prompt and model with the new aspect as one Pollo task, under the
+- **New aspect from a result.** On a Pollo image result, a "New aspect" menu (1:1, 3:4, 9:16,
+  16:9; Pollo lists no 4:5). It sends the same prompt and model with the new aspect as one Pollo task, under the
   same card, at the model's price. It uses one of the day's runs.
 - **Brand kit.** A small panel from the rail: brand name, up to 5 short rules ("white
   background", "no people"), and words to avoid. Stored in this browser until login exists.
@@ -39,8 +39,8 @@ another audience, the refine actions below change first.
 - Prices come from the server's model table; the browser only shows them. Takes multiply the
   step's price. The $0.25 cap and 5 runs a day stay as they are.
 - A card with takes is still one run. "New aspect" is a new run.
-- The brand line is plain text the person wrote, capped at 300 characters, never sent to fal
-  in Auto mode without the person seeing the "Brand kit on" tag.
+- The brand line is plain text the person wrote, capped at 300 characters, and never sent
+  in Auto mode.
 - Copy names the money and the count.
 
 ## Approaches considered
@@ -58,12 +58,12 @@ another audience, the refine actions below change first.
   agent already does on its own.
 - Brand kit across devices: needs login (Phase 3).
 
-## Questions for the user
+## Answered (my proposals, approved with the design)
 
-1. Is the audience right (small brand or social team)? It decides "New aspect" coming first.
-2. Is 3 takes the right ceiling? At today's prices 3 Nano Banana takes cost $0.20; 4 would pass
-   the cap.
-3. Should the brand line also go to fal in Auto mode, or only in Guided?
+1. Audience: a small brand or social team, so "New aspect" comes first.
+2. Takes: at most 3 a step, and 4 shots a card in all (the server's limit). 3 Nano Banana takes
+   cost $0.20.
+3. The brand line goes into Guided messages and Pollo prompts only, never Auto.
 
 ## Left to the builder
 
