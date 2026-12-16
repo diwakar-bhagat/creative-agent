@@ -114,3 +114,60 @@ test("a Pollo result shows its label and goes on as a plain link", () => {
   fireEvent.click(screen.getByRole("button", { name: "Use in next message" }));
   expect(onUseInNext).toHaveBeenCalledWith({ kind: "image", url: "https://cdn.example/x.png", mimeType: "image/png", name: "Pollo · Nano Banana 2" });
 });
+
+const take = (n: number, over: Partial<Extract<ThreadItem, { kind: "image" }>> = {}, kept = false): ThreadItem => ({
+  kind: "image",
+  id: `pollo:t${n}`,
+  artifactId: `pollo:t${n}`,
+  url: `/t${n}.jpg`,
+  mimeType: "image/jpeg",
+  label: "Pollo · Nano Banana 2",
+  source: "pollo",
+  aspect: "1:1",
+  take: { group: "r1:ir:0", index: n - 1, of: 3, kept, taskId: `t${n}` },
+  ...over,
+});
+
+test("adjacent takes of one group render in one row with Take n of m and Keep", () => {
+  const { container } = render(<Thread items={[take(1), take(2), take(3)]} onUseInNext={() => {}} onAction={() => {}} onKeep={() => {}} />);
+  const rows = container.querySelectorAll('[data-kind="takes"]');
+  expect(rows).toHaveLength(1);
+  expect(rows[0].querySelectorAll('[data-kind="image"]')).toHaveLength(3);
+  expect(screen.getByText("Take 2 of 3")).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: /^Keep take/ })).toHaveLength(3);
+});
+
+test("Keep calls onKeep; a kept take reads Kept and its siblings dim", () => {
+  const onKeep = vi.fn();
+  const { rerender, container } = render(<Thread items={[take(1), take(2), take(3)]} onUseInNext={() => {}} onAction={() => {}} onKeep={onKeep} />);
+  fireEvent.click(screen.getByRole("button", { name: "Keep take 2" }));
+  expect(onKeep).toHaveBeenCalledWith("t2");
+  rerender(
+    <MemoryRouter>
+      <Bare items={[take(1), take(2, {}, true), take(3)]} onUseInNext={() => {}} onAction={() => {}} onKeep={onKeep} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText("Kept")).toBeInTheDocument();
+  expect(container.querySelectorAll("[data-dimmed]")).toHaveLength(2);
+});
+
+test("a failed take keeps its place in the row", () => {
+  const failed: ThreadItem = { kind: "notice", id: "pollo:t2", tone: "error", text: COPY.failed, take: { group: "r1:ir:0", index: 1, of: 3, kept: false, taskId: "t2" } };
+  const { container } = render(<Thread items={[take(1), failed, take(3)]} onUseInNext={() => {}} onAction={() => {}} onKeep={() => {}} />);
+  const cells = container.querySelectorAll('[data-kind="takes"] > *');
+  expect(cells).toHaveLength(3);
+  expect(cells[1].querySelector('[data-kind="notice"]')).not.toBeNull();
+});
+
+test("New aspect lists the other aspects and calls onNewAspect, only on Pollo images", () => {
+  const onNewAspect = vi.fn();
+  const fal: ThreadItem = { kind: "image", id: "i", artifactId: "art_i", url: "/i.jpg", mimeType: "image/jpeg" };
+  render(<Thread items={[take(1, { take: undefined }), fal]} onUseInNext={() => {}} onAction={() => {}} onNewAspect={onNewAspect} />);
+  const buttons = screen.getAllByRole("button", { name: "New aspect" });
+  expect(buttons).toHaveLength(1);
+  fireEvent.click(buttons[0]);
+  expect(screen.queryByRole("button", { name: "1:1" })).toBeNull();
+  for (const a of ["3:4", "9:16", "16:9"]) expect(screen.getByRole("button", { name: a })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "9:16" }));
+  expect(onNewAspect).toHaveBeenCalledWith("t1", "9:16");
+});

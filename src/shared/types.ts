@@ -114,6 +114,8 @@ export type MediaItem = {
   label?: string;
   /** Made on Pollo: not a fal artifact, so it is sent on as a plain image or file link. */
   source?: "pollo";
+  /** The aspect it was made at, for a Pollo result ("1:1"). */
+  aspect?: string;
   /** One of several takes of the same Pollo step. */
   take?: TakeInfo;
 };

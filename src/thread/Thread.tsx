@@ -7,6 +7,7 @@ import { ErrorNotice } from "./ErrorNotice";
 import { MediaResult } from "./MediaResult";
 import { OperationCard } from "./OperationCard";
 import { PlanCard } from "./PlanCard";
+import { TakesRow } from "./TakesRow";
 import { UserMessage } from "./UserMessage";
 
 type InputItem = Extract<ThreadItem, { kind: "question" | "approval" | "shot" }>;
@@ -21,12 +22,34 @@ type Props = {
   follow?: boolean;
   /** The agent is running: results that arrive now get the build-up. Loaded ones never do. */
   live?: boolean;
+  /** Keep one Pollo take (by task id). */
+  onKeep?: (taskId: string) => void;
+  /** Make a Pollo image again at another aspect. */
+  onNewAspect?: (taskId: string, aspect: string) => void;
 };
+
+type Take = Extract<ThreadItem, { kind: "image" | "video" | "operation" | "notice" }>;
+type Row = { key: string; item: ThreadItem } | { key: string; takes: Take[] };
+
+const takeOf = (i: ThreadItem) => ("take" in i && i.take ? i.take : undefined);
+
+/** Adjacent takes of one step become one row. */
+function rows(items: ThreadItem[]): Row[] {
+  const out: Row[] = [];
+  for (const item of items) {
+    const t = takeOf(item);
+    const last = out[out.length - 1];
+    if (t && last && "takes" in last && takeOf(last.takes[0])?.group === t.group) last.takes.push(item as Take);
+    else if (t) out.push({ key: `takes:${item.id}`, takes: [item as Take] });
+    else out.push({ key: item.id, item });
+  }
+  return out;
+}
 
 const STICK_PX = 80;
 
 /** The conversation. Sticks to the bottom as it grows, unless the person has scrolled up to read. */
-export function Thread({ items, onUseInNext, onAction, renderInput, footer, follow = true, live = false }: Props) {
+export function Thread({ items, onUseInNext, onAction, renderInput, footer, follow = true, live = false, onKeep, onNewAspect }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   // Ids on screen at first render (loaded from history or the demo) never build up.
   const [initial] = useState(() => new Set(items.map((i) => i.id)));
@@ -50,11 +73,17 @@ export function Thread({ items, onUseInNext, onAction, renderInput, footer, foll
     >
       <LayoutGroup>
         <ol className="mx-auto flex w-full max-w-[720px] flex-col gap-5 px-4 py-6 sm:px-6">
-          {items.map((item) => (
-            <li key={item.id} className={item.kind === "user" ? "pt-3 first:pt-0" : ""}>
-              {render(item)}
-            </li>
-          ))}
+          {rows(items).map((row) =>
+            "takes" in row ? (
+              <li key={row.key}>
+                <TakesRow items={row.takes} render={render} onKeep={onKeep} />
+              </li>
+            ) : (
+              <li key={row.key} className={row.item.kind === "user" ? "pt-3 first:pt-0" : ""}>
+                {render(row.item)}
+              </li>
+            ),
+          )}
         </ol>
       </LayoutGroup>
       {footer}
@@ -76,7 +105,14 @@ export function Thread({ items, onUseInNext, onAction, renderInput, footer, foll
       case "image":
       case "video":
         if (!fresh.current.has(item.id)) fresh.current.set(item.id, live && !initial.has(item.id));
-        return <MediaResult item={item} onUseInNext={onUseInNext} buildUp={fresh.current.get(item.id)} />;
+        return (
+          <MediaResult
+            item={item}
+            onUseInNext={onUseInNext}
+            buildUp={fresh.current.get(item.id)}
+            onNewAspect={onNewAspect && item.source === "pollo" ? (a) => onNewAspect(item.id.replace(/^pollo:/, ""), a) : undefined}
+          />
+        );
       case "question":
       case "approval":
       case "shot":

@@ -14,7 +14,22 @@ type Item = Extract<ThreadItem, { kind: "image" | "video" }>;
  * shows a broken icon: a file that fails to load says so. An image that arrives during a live run
  * (`buildUp`) is made in front of you: sketch, halftone, dots, then the photo.
  */
-export function MediaResult({ item, onUseInNext, buildUp = false }: { item: Item; onUseInNext: (ref: AttachmentRef) => void; buildUp?: boolean }) {
+/** Aspects a Pollo image can be remade at (both Pollo image models take all four). */
+const NEW_ASPECTS = ["1:1", "3:4", "9:16", "16:9"];
+
+export function MediaResult({
+  item,
+  onUseInNext,
+  buildUp = false,
+  onNewAspect,
+}: {
+  item: Item;
+  onUseInNext: (ref: AttachmentRef) => void;
+  buildUp?: boolean;
+  onNewAspect?: (aspect: string) => void;
+}) {
+  const [aspects, setAspects] = useState(false);
+  const remake = item.kind === "image" && item.source === "pollo" && onNewAspect ? onNewAspect : undefined;
   const played = useRef(false);
   const stopBuildUp = useRef<() => void>(undefined);
   useEffect(() => () => stopBuildUp.current?.(), []);
@@ -107,6 +122,28 @@ export function MediaResult({ item, onUseInNext, buildUp = false }: { item: Item
           >
             Use in next message
           </Button>
+          {remake && (
+            <Button tone="plain" aria-expanded={aspects} onClick={() => setAspects((v) => !v)}>
+              New aspect
+            </Button>
+          )}
+          {remake && aspects && (
+            <span role="group" aria-label="Make it again at" className="flex w-full flex-wrap gap-1 px-1 pb-1">
+              {NEW_ASPECTS.filter((a) => a !== item.aspect).map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  onClick={() => {
+                    setAspects(false);
+                    remake(a);
+                  }}
+                  className="press min-h-11 rounded-full border border-rule px-3 font-mono text-[13px] tabular-nums text-muted hover:text-fg sm:min-h-8"
+                >
+                  {a}
+                </button>
+              ))}
+            </span>
+          )}
         </figcaption>
       )}
     </motion.figure>

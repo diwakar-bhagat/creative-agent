@@ -107,6 +107,7 @@ function toBareItems(r: PolloRun): ThreadItem[] {
         layoutId: opId,
         label,
         source: "pollo",
+        aspect: r.aspect,
       },
     ];
   }

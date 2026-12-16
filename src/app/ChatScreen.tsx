@@ -97,6 +97,10 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
             live={ranHere}
             onUseInNext={(r) => composer.current?.addArtifact(r)}
             onAction={(a) => (a === "retry" ? void chat.retry() : a === "new-chat" ? navigate("/") : undefined)}
+            onKeep={pollo.keep}
+            onNewAspect={(taskId, aspect) =>
+              void pollo.newAspect(taskId, aspect).catch((e) => setToast(polloErrorText(e instanceof PolloError ? e.code : "upstream")))
+            }
             renderInput={(item) =>
               item.kind === "question" ? (
                 <QuestionCard item={item} onAnswer={chat.answer} />
