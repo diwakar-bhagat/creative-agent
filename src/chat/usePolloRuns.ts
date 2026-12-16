@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { POLLO_MODELS, type PolloModelId, type PolloShot } from "../shared/pollo-models";
-import { COPY, type ThreadItem } from "../shared/types";
+import { COPY, type TakeInfo, type ThreadItem } from "../shared/types";
 import { getChat } from "./history";
 
 export type PolloRun = {
@@ -21,7 +21,16 @@ export type PolloRun = {
   mimeType?: string;
   costUsd?: number;
   error?: string;
+  /** The card step this run makes (a new aspect is a step of its own). Missing on runs stored before takes. */
+  step?: number;
+  /** Which take of its step, and how many takes the step has. */
+  take?: number;
+  of?: number;
+  aspect?: string;
+  kept?: boolean;
 };
+
+export type TakeLayout = { step: number; take: number; of: number };
 
 const KEY = "ca_pollo_v1";
 export const POLL_MS = 3000;
@@ -69,7 +78,17 @@ export function polloErrorText(code: string): string {
   return ERROR_TEXT[code] ?? "Pollo didn't answer. Try again in a moment.";
 }
 
+function takeOf(r: PolloRun): TakeInfo | undefined {
+  if (!r.of || r.of < 2) return undefined;
+  return { group: `${r.shotId}:${r.step ?? 0}`, index: r.take ?? 0, of: r.of, kept: r.kept === true, taskId: r.taskId };
+}
+
 function toItems(r: PolloRun): ThreadItem[] {
+  const take = takeOf(r);
+  return toBareItems(r).map((i) => (take && (i.kind === "image" || i.kind === "video" || i.kind === "operation" || i.kind === "notice") ? { ...i, take } : i));
+}
+
+function toBareItems(r: PolloRun): ThreadItem[] {
   const model = POLLO_MODELS[r.modelId];
   const label = `Pollo · ${model.label}`;
   const opId = `pollo-op:${r.taskId}`;
@@ -165,14 +184,18 @@ export function usePolloRuns(chatId: string | undefined) {
     };
   }, [chatId, processing, update]);
 
-  const start = useCallback(
-    async (shot: Shot, shots: PolloShot[]) => {
+  const send = useCallback(
+    async (shotId: string, shots: PolloShot[], layout: TakeLayout[], card: Pick<Shot, "responseId" | "inputRequestId"> | null) => {
       const meta = chatId ? getChat(chatId) : undefined;
       if (!chatId || !meta) throw new PolloError("no-chat");
+      // Without a card the server takes a run of its own: a new aspect is new spending.
+      const body = card
+        ? { chatId, token: meta.token, shots, shot: { responseId: card.responseId, inputRequestId: card.inputRequestId } }
+        : { chatId, token: meta.token, shots };
       const res = await fetch("/api/pollo/runs", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chatId, token: meta.token, shots, shot: { responseId: shot.responseId, inputRequestId: shot.inputRequestId } }),
+        body: JSON.stringify(body),
       });
       const b = (await res.json().catch(() => ({}))) as {
         code?: string;
@@ -180,11 +203,11 @@ export function usePolloRuns(chatId: string | undefined) {
       };
       if (!res.ok || !Array.isArray(b.tasks)) throw new PolloError(b.code ?? "upstream");
       const startedAt = Date.now();
-      const shotId = shotKey(shot);
       const added: PolloRun[] = b.tasks.map((t) => {
         const s = shots[t.index];
+        const where = { ...(layout[t.index] ?? { step: t.index, take: 0, of: 1 }), aspect: s.aspect };
         return t.taskId && t.ticket
-          ? { taskId: t.taskId, ticket: t.ticket, shotId, modelId: s.modelId, prompt: s.prompt, startedAt, status: "processing" }
+          ? { taskId: t.taskId, ticket: t.ticket, shotId, modelId: s.modelId, prompt: s.prompt, startedAt, status: "processing", ...where }
           : {
               taskId: `failed-${startedAt}-${t.index}`,
               ticket: "",
@@ -194,17 +217,58 @@ export function usePolloRuns(chatId: string | undefined) {
               startedAt,
               status: "failed",
               error: t.error === "out-of-credit" ? COPY.outOfCredit : COPY.failed,
+              ...where,
             };
       });
       setLive(true);
-      update(chatId, (rs) => [...rs, ...added]);
+      update(chatId!, (rs) => [...rs, ...added]);
     },
     [chatId, update],
   );
 
+  const start = useCallback(
+    (shot: Shot, shots: PolloShot[], opts: { layout?: TakeLayout[] } = {}) =>
+      send(shotKey(shot), shots, opts.layout ?? shots.map((_, i) => ({ step: i, take: 0, of: 1 })), shot),
+    [send],
+  );
+
+  /** Keep one take; the other takes of its step stop being kept. */
+  const keep = useCallback(
+    (taskId: string) => {
+      if (!chatId) return;
+      update(chatId, (rs) => {
+        const r = rs.find((x) => x.taskId === taskId);
+        if (!r) return rs;
+        const step = r.step ?? 0;
+        return rs.map((x) => (x.shotId === r.shotId && (x.step ?? 0) === step ? { ...x, kept: x.taskId === taskId } : x));
+      });
+    },
+    [chatId, update],
+  );
+
+  /** Make a result again at another aspect, as a new step under the same card. */
+  const newAspect = useCallback(
+    async (taskId: string, aspect: string) => {
+      const rs = readRuns(chatId);
+      const r = rs.find((x) => x.taskId === taskId);
+      if (!r) throw new PolloError("not-found");
+      const step = Math.max(...rs.filter((x) => x.shotId === r.shotId).map((x, i) => x.step ?? i)) + 1;
+      await send(r.shotId, [{ modelId: r.modelId, prompt: r.prompt, aspect }], [{ step, take: 0, of: 1 }], null);
+    },
+    [chatId, send],
+  );
+
   const byShot = useMemo(() => {
     const m = new Map<string, ThreadItem[]>();
-    for (const r of runs) m.set(r.shotId, [...(m.get(r.shotId) ?? []), ...toItems(r)]);
+    const byCard = new Map<string, PolloRun[]>();
+    for (const r of runs) byCard.set(r.shotId, [...(byCard.get(r.shotId) ?? []), r]);
+    for (const [id, list] of byCard) {
+      // Runs stored before takes have no step: their place in the card stands in for it.
+      const ordered = list
+        .map((r, i) => ({ r, i, step: r.step ?? i }))
+        .sort((a, b) => a.step - b.step || (a.r.take ?? 0) - (b.r.take ?? 0) || a.i - b.i);
+      m.set(id, ordered.flatMap((x) => toItems(x.r)));
+    }
     return m;
   }, [runs]);
 
@@ -213,5 +277,5 @@ export function usePolloRuns(chatId: string | undefined) {
   const spentUsd = useMemo(() => runs.reduce((sum, r) => sum + (r.status === "succeed" ? (r.costUsd ?? 0) : 0), 0), [runs]);
   const media = useMemo(() => [...byShot.values()].flat().filter((i) => i.kind === "image" || i.kind === "video"), [byShot]);
 
-  return { start, items, has, live, spentUsd, media };
+  return { start, keep, newAspect, items, has, live, spentUsd, media };
 }

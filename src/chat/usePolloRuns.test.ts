@@ -146,6 +146,69 @@ describe("usePolloRuns", () => {
     expect(most).toBe(1);
   }, 15000);
 
+  const three = [shots[0], shots[0], shots[0]];
+  const threeLayout = [0, 1, 2].map((take) => ({ step: 0, take, of: 3 }));
+  const threeTasks = (u: string) =>
+    u === "/api/pollo/runs"
+      ? jsonRes({ tasks: [1, 2, 3].map((n, index) => ({ index, taskId: `t${n}`, ticket: `k${n}` })), priceUsd: 0.201 })
+      : u.includes("/api/pollo/tasks/")
+        ? jsonRes({ status: "succeed", url: `/${u.split("/")[4].split("?")[0]}.jpg`, mimeType: "image/jpeg", costUsd: 0.067 })
+        : undefined;
+
+  test("takes of one step share a group and their index", async () => {
+    stubFetch(threeTasks);
+    const { result } = renderHook(() => usePolloRuns("c1"));
+    await act(async () => {
+      await result.current.start(shot, three, { layout: threeLayout });
+    });
+    await waitFor(() => expect(result.current.items(shot).every((i) => i.kind === "image")).toBe(true), { timeout: POLL_MS + 2000 });
+    const takes = result.current.items(shot).map((i) => (i as { take?: { group: string; index: number; of: number; kept: boolean; taskId: string } }).take);
+    expect(takes.map((x) => x?.index)).toEqual([0, 1, 2]);
+    expect(new Set(takes.map((x) => x?.group)).size).toBe(1);
+    expect(takes.every((x) => x?.of === 3 && x.kept === false)).toBe(true);
+    expect(takes.map((x) => x?.taskId)).toEqual(["t1", "t2", "t3"]);
+  }, 10000);
+
+  test("keep marks one take and clears its siblings, and survives a reload", async () => {
+    stubFetch(threeTasks);
+    const first = renderHook(() => usePolloRuns("c1"));
+    await act(async () => {
+      await first.result.current.start(shot, three, { layout: threeLayout });
+    });
+    act(() => first.result.current.keep("t2"));
+    act(() => first.result.current.keep("t1"));
+    first.unmount();
+    const again = renderHook(() => usePolloRuns("c1"));
+    const kept = () => again.result.current.items(shot).map((i) => (i as { take?: { kept: boolean } }).take?.kept);
+    expect(kept()).toEqual([true, false, false]);
+  });
+
+  test("new aspect sends no card and lands under the same card as a new step", async () => {
+    const f = stubFetch((u) => (u.includes("/api/pollo/tasks/") ? jsonRes({ status: "succeed", url: "/i.jpg", mimeType: "image/jpeg" }) : undefined));
+    const { result } = renderHook(() => usePolloRuns("c1"));
+    await act(async () => {
+      await result.current.start(shot, shots);
+    });
+    f.mockImplementationOnce(async () => jsonRes({ tasks: [{ index: 0, taskId: "t9", ticket: "k9" }], priceUsd: 0.067 }));
+    await act(async () => {
+      await result.current.newAspect("t1", "9:16");
+    });
+    const body = JSON.parse(String((f.mock.calls.at(-1)![1] as RequestInit).body));
+    expect(body.shot).toBeUndefined();
+    expect(body.shots).toEqual([{ modelId: "nano-banana-2", prompt: "a cup", aspect: "9:16" }]);
+    expect(result.current.items(shot)).toHaveLength(3);
+    expect(result.current.items(shot)[2]).toMatchObject({ kind: "operation", id: "pollo-op:t9" });
+  });
+
+  test("runs stored before takes existed still read", () => {
+    const runs = [{ taskId: "t1", ticket: "k1", shotId: "r1:ir_shot", modelId: "nano-banana-2", prompt: "a", startedAt: 1, status: "succeed", url: "/i.jpg", mimeType: "image/jpeg" }];
+    localStorage.setItem("ca_pollo_v1", JSON.stringify({ c1: runs }));
+    const { result } = renderHook(() => usePolloRuns("c1"));
+    const items = result.current.items(shot);
+    expect(items).toHaveLength(1);
+    expect((items[0] as { take?: unknown }).take).toBeUndefined();
+  });
+
   test("a refused card throws its code and stores nothing", async () => {
     stubFetch((u) => (u === "/api/pollo/runs" ? jsonRes({ code: "daily-limit" }, 429) : undefined));
     const { result } = renderHook(() => usePolloRuns("c1"));

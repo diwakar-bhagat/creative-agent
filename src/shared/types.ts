@@ -114,7 +114,12 @@ export type MediaItem = {
   label?: string;
   /** Made on Pollo: not a fal artifact, so it is sent on as a plain image or file link. */
   source?: "pollo";
+  /** One of several takes of the same Pollo step. */
+  take?: TakeInfo;
 };
+
+/** Where a Pollo result sits among the takes of its step. */
+export type TakeInfo = { group: string; index: number; of: number; kept: boolean; taskId: string };
 
 /** One step of a shot card: what it makes and the prompt fal wrote for it. */
 export type ShotStep = { id: string; label: string; prompt: string; kind: "image" | "video" | "other" };
@@ -138,6 +143,7 @@ export type ThreadItem =
       kind: "operation";
       id: string;
       name: string;
+      take?: TakeInfo;
       model?: string;
       status: AgentOperation["status"];
       progress?: { completed: number; total?: number; message?: string };
@@ -155,7 +161,7 @@ export type ThreadItem =
       state: "pending" | "answered";
     }
   | { kind: "approval"; id: string; responseId: string; inputRequestId: string; summary: string; state: "pending" | "answered" }
-  | { kind: "notice"; id: string; tone: "info" | "error"; text: string; action?: NoticeAction };
+  | { kind: "notice"; id: string; tone: "info" | "error"; text: string; action?: NoticeAction; take?: TakeInfo };
 
 export type StreamEvent =
   | { type: "snapshot"; responseId: string; items: ThreadItem[]; phase: AgentPhase; status: AgentStatus }
