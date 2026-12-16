@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import { brandLine, readBrand, saveBrand, withBrand } from "./brand";
+import { brandLine, forMessage, readBrand, saveBrand, withBrand } from "./brand";
 
 beforeEach(() => localStorage.clear());
 
@@ -35,4 +35,11 @@ test("withBrand fits the limit", () => {
   expect(long).toHaveLength(4000);
   expect(long.endsWith("\n\nAvoid: neon.")).toBe(true);
   expect(withBrand("a cup", "", 4000)).toBe("a cup");
+});
+
+test("a Guided message gets the brand line; an Auto message does not", () => {
+  const k = { name: "Acme", rules: [], avoid: ["neon"] };
+  expect(forMessage("a cup", true, k)).toBe("a cup\n\nBrand: Acme. Avoid: neon.");
+  expect(forMessage("a cup", false, k)).toBe("a cup");
+  expect(forMessage("a cup", true, null)).toBe("a cup");
 });

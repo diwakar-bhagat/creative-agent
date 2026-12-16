@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { MAX_PROMPT, POLLO_MODELS, modelsFor, priceShots, type PolloModelId, type PolloShot } from "../shared/pollo-models";
 import type { ThreadItem } from "../shared/types";
 import type { TakeLayout } from "../chat/usePolloRuns";
+import { withBrand } from "../chat/brand";
 import { Button } from "../ui/Button";
 import { Segmented } from "../ui/Segmented";
 
@@ -15,6 +16,8 @@ type Props = {
   onCancel: (item: Item) => Promise<void>;
   /** This shot was sent to Pollo (its fal approval reads as rejected). */
   pollo?: boolean;
+  /** The brand kit's line, added to each Pollo prompt unless turned off for this card. */
+  brand?: string;
 };
 
 /** Must match SAFETY_CAP_USD on the server, which checks again. */
@@ -47,7 +50,8 @@ const field =
   "rounded-[10px] border border-rule bg-transparent px-2.5 text-[14px] outline-none focus-visible:border-muted";
 
 /** The plan fal wrote, its price, and where to make it. Nothing is spent until Run. */
-export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false }: Props) {
+export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false, brand = "" }: Props) {
+  const [useBrandLine, setUseBrandLine] = useState(true);
   const [engine, setEngine] = useState<Engine>("fal");
   const [drafts, setDrafts] = useState<Draft[]>(() => initialDrafts(item));
   const [done, setDone] = useState<"fal" | "pollo" | "cancel" | null>(null);
@@ -78,7 +82,8 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false }
     if (!d.modelId || !d.aspect) return;
     const of = POLLO_MODELS[d.modelId].kind === "image" ? d.takes : 1;
     for (let take = 0; take < of; take++) {
-      shots.push({ modelId: d.modelId, prompt: d.prompt.trim(), aspect: d.aspect });
+      const prompt = d.prompt.trim();
+      shots.push({ modelId: d.modelId, prompt: useBrandLine && prompt ? withBrand(prompt, brand, MAX_PROMPT) : prompt, aspect: d.aspect });
       layout.push({ step, take, of });
     }
   });
@@ -190,6 +195,18 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false }
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-rule pt-3">
         <Segmented label="Make it on" options={ENGINES} value={engine} onChange={setEngine} />
         {price && <span className="type-label tabular-nums">{price}</span>}
+        {engine === "pollo" && brand && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={useBrandLine}
+            title={brand}
+            onClick={() => setUseBrandLine((v) => !v)}
+            className={`press type-label min-h-11 rounded-full px-2 sm:min-h-8 ${useBrandLine ? "text-fg" : "line-through"}`}
+          >
+            Brand kit on
+          </button>
+        )}
         <span className="ml-auto flex items-center gap-2">
           <Button tone="plain" onClick={() => void act("cancel")}>
             Cancel

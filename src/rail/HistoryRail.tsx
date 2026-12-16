@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { groupByDay, listChats } from "../chat/history";
+import { BrandKitButton } from "./BrandKit";
 import { PageHeader } from "../ui/PageHeader";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -70,6 +71,7 @@ export function HistoryRail({ activeId, mode, onNavigate }: Props) {
       </nav>
       <div className="flex flex-col gap-1 border-t border-rule px-5 py-3 type-label">
         {mode === "mock" && <span>Mock mode: replays recorded runs</span>}
+        <BrandKitButton />
         <Link to="/demo" onClick={onNavigate} className="min-h-11 self-start leading-[44px] hover:text-fg sm:min-h-0 sm:leading-normal">
           Demo chat
         </Link>

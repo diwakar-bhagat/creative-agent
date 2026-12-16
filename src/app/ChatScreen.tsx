@@ -13,6 +13,7 @@ import { ShotCard } from "../thread/ShotCard";
 import { Thread } from "../thread/Thread";
 import { Toast } from "../ui/Toast";
 import { useBuildUp } from "../ui/useBuildUp";
+import { brandLine, forMessage, useBrand } from "../chat/brand";
 import { useShown } from "../ui/useShown";
 
 export const MISSING_CHAT = "That chat isn't in this browser.";
@@ -28,6 +29,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
   const [toast, setToast] = useState<string | null>((location.state as { toast?: string } | null)?.toast ?? null);
 
   const pollo = usePolloRuns(id);
+  const brand = useBrand();
   const chat = useChat(id, {
     onCreated: (newId) => navigate(`/c/${newId}`, { replace: !id }),
     onUnauthorized: () => navigate("/invite", { replace: true }),
@@ -110,6 +112,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
                   onRunFal={(s) => chat.answer(s, { kind: "approval", decision: "approve" }, `fal-${s.inputRequestId}`)}
                   onCancel={(s) => chat.answer(s, { kind: "approval", decision: "reject" }, `cancel-${s.inputRequestId}`)}
                   pollo={pollo.has(item)}
+                  brand={brandLine(brand)}
                   onRunPollo={async (s, shots, layout) => {
                     // Pollo first: if it refuses, fal's plan is still there to run.
                     try {
@@ -137,7 +140,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
             ref={composer}
             status={chat.status}
             glow={empty}
-            onSend={(t, a, mode) => void chat.send(t, a, { guided: mode === "guided" })}
+            onSend={(t, a, mode) => void chat.send(forMessage(t, mode === "guided", brand), a, { guided: mode === "guided" })}
             onStop={() => void chat.stop()}
             uploadContext={uploadContext}
           />

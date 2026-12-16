@@ -51,3 +51,26 @@ test("a row is read once: the link's name is its text, with no tooltip repeating
   expect(link).not.toHaveAttribute("title");
   expect(screen.getByText("Product photo of a ceramic cup")).toHaveAttribute("title", "Product photo of a ceramic cup");
 });
+
+test("Brand kit opens a panel that saves name, rules and avoid words", async () => {
+  const user = (await import("@testing-library/user-event")).default;
+  const { readBrand } = await import("../chat/brand");
+  show();
+  await user.click(screen.getByRole("button", { name: "Brand kit" }));
+  await user.type(screen.getByRole("textbox", { name: "Brand name" }), "Acme");
+  await user.type(screen.getByRole("textbox", { name: "Keep (one per line)" }), "white background{enter}no people");
+  await user.type(screen.getByRole("textbox", { name: "Avoid (comma-separated)" }), "neon, glitter");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(readBrand()).toEqual({ name: "Acme", rules: ["white background", "no people"], avoid: ["neon", "glitter"] });
+  expect(screen.getByRole("button", { name: "Brand kit · Acme" })).toBeInTheDocument();
+});
+
+test("Clear removes the brand kit", async () => {
+  const user = (await import("@testing-library/user-event")).default;
+  const { readBrand, saveBrand } = await import("../chat/brand");
+  saveBrand({ name: "Acme", rules: [], avoid: [] });
+  show();
+  await user.click(screen.getByRole("button", { name: "Brand kit · Acme" }));
+  await user.click(screen.getByRole("button", { name: "Clear" }));
+  expect(readBrand()).toBeNull();
+});

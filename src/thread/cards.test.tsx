@@ -179,6 +179,25 @@ describe("shot card", () => {
     expect(screen.getByText("4 shots a card at most")).toBeInTheDocument();
   });
 
+  test("with a brand line, Pollo prompts end with it and the card says so", async () => {
+    const h = handlers();
+    render(<ShotCard item={oneImage()} brand="Avoid: neon." {...h} />);
+    expect(screen.queryByRole("switch", { name: "Brand kit on" })).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));
+    expect(screen.getByRole("switch", { name: "Brand kit on" })).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: /^Run on Pollo/ }));
+    expect((h.onRunPollo.mock.calls[0] as unknown as [unknown, { prompt: string }[]])[1][0].prompt).toBe("A white cup on oak\n\nAvoid: neon.");
+  });
+
+  test("turning the brand kit off for this card sends the prompts as written", async () => {
+    const h = handlers();
+    render(<ShotCard item={oneImage()} brand="Avoid: neon." {...h} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Brand kit on" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Run on Pollo/ }));
+    expect((h.onRunPollo.mock.calls[0] as unknown as [unknown, { prompt: string }[]])[1][0].prompt).toBe("A white cup on oak");
+  });
+
   test("fal hides takes", () => {
     render(<ShotCard item={shot()} {...handlers()} />);
     expect(screen.queryByRole("radiogroup", { name: /^Takes for/ })).toBeNull();
