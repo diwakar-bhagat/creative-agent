@@ -18,7 +18,7 @@ export function TakesRow({ items, render, onKeep }: { items: Take[]; render: (it
             className="flex min-w-0 flex-col gap-1.5 transition-opacity duration-150 ease-out data-[dimmed]:opacity-50"
           >
             {render(item)}
-            <p className="flex min-h-9 items-center justify-between gap-2 px-1">
+            <p className="mt-auto flex min-h-9 items-center justify-between gap-2 px-1">
               <span className="type-label tabular-nums">
                 Take {t.index + 1} of {t.of}
               </span>

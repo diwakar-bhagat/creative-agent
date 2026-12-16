@@ -87,7 +87,8 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false, 
       layout.push({ step, take, of });
     }
   });
-  const takeCount = shots.length > drafts.length ? shots.length : 0;
+  const extra = shots.length > drafts.length;
+  const count = extra ? `${shots.length} ${drafts.length === 1 ? "takes" : "shots"} · ` : "";
   const polloPrice = blocked ? 0 : priceShots(shots);
   const empty = drafts.some((d) => !d.prompt.trim());
 
@@ -178,12 +179,17 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false, 
                       ))}
                     </select>
                     {POLLO_MODELS[d.modelId].kind === "image" && (
-                      <Segmented
-                        label={`Takes for ${s.label}`}
-                        options={TAKES}
-                        value={String(d.takes) as "1" | "2" | "3"}
-                        onChange={(v) => patch(i, { takes: Number(v) })}
-                      />
+                      <span className="flex items-center gap-2">
+                        <span aria-hidden className="type-label">
+                          Takes
+                        </span>
+                        <Segmented
+                          label={`Takes for ${s.label}`}
+                          options={TAKES}
+                          value={String(d.takes) as "1" | "2" | "3"}
+                          onChange={(v) => patch(i, { takes: Number(v) })}
+                        />
+                      </span>
                     )}
                   </div>
                 </>
@@ -200,6 +206,7 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false, 
             type="button"
             role="switch"
             aria-checked={useBrandLine}
+            aria-label="Brand kit on"
             title={brand}
             onClick={() => setUseBrandLine((v) => !v)}
             className={`press type-label min-h-11 rounded-full px-2 sm:min-h-8 ${useBrandLine ? "text-fg" : "line-through"}`}
@@ -216,7 +223,7 @@ export function ShotCard({ item, onRunFal, onRunPollo, onCancel, pollo = false, 
               ? "Run on fal"
               : blocked
                 ? "Run on Pollo"
-                : `Run on Pollo · ${takeCount ? `${takeCount} takes · ` : ""}${money(polloPrice)}`}
+                : `Run on Pollo · ${count}${money(polloPrice)}`}
           </Button>
         </span>
       </div>

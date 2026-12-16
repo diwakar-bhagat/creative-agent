@@ -171,3 +171,13 @@ test("New aspect lists the other aspects and calls onNewAspect, only on Pollo im
   fireEvent.click(screen.getByRole("button", { name: "9:16" }));
   expect(onNewAspect).toHaveBeenCalledWith("t1", "9:16");
 });
+
+test("inside a takes row the caption is short but keeps full names", () => {
+  const { container } = render(<Thread items={[take(1), take(2), take(3)]} onUseInNext={() => {}} onAction={() => {}} onKeep={() => {}} onNewAspect={() => {}} />);
+  const cell = container.querySelector('[data-kind="takes"] > *')!;
+  expect(cell.textContent).not.toContain("Pollo · Nano Banana 2");
+  expect(cell.textContent).toContain("Use");
+  expect(cell.textContent).not.toContain("Use in next message");
+  expect(screen.getAllByRole("button", { name: "Use in next message" })).toHaveLength(3);
+  expect(screen.getAllByRole("button", { name: "New aspect" })).toHaveLength(3);
+});

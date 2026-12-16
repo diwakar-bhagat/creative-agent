@@ -33,16 +33,21 @@ Every push to `main` deploys to Vercel.
      - **Run on Pollo:** you can edit each prompt and pick the model and aspect per step, and the price updates as you change them.
      - **Cancel:** turns the plan down.
 3. **Pollo results** appear right under their card, labelled with the model, and count in the chat's spend.
-4. Questions and approvals appear as tap cards.
-5. Attach images and videos (files or pasted URLs), and "Use in next message" to refine a result.
-6. Conversation history for this browser: list, reopen, new. Each row shows what the chat made and what it cost.
-7. Survives refresh and dropped connections (re-attaches by response id, and Pollo tasks resume polling), plus Stop.
-8. Invite gate, a read-only demo chat, and starter prompts for the first visit.
-9. Graceful failure: a failed task, out of credit, network lost and upload too large each get their own notice.
+   - **Takes:** an image step on Pollo can run 1 to 3 takes of the same prompt (4 shots a card at most).
+     They show side by side; **Keep** one and the others dim, and the rail counts only the kept one.
+   - **New aspect:** remake a Pollo image at 1:1, 3:4, 9:16 or 16:9, under the same card. It is a new run.
+4. **Brand kit** (from the rail): a name, up to 5 rules and words to avoid, kept in this browser. Its
+   line is added to Guided messages and Pollo prompts, never in Auto mode; a card can turn it off.
+5. Questions and approvals appear as tap cards.
+6. Attach images and videos (files or pasted URLs), and "Use in next message" to refine a result.
+7. Conversation history for this browser: list, reopen, new. Each row shows what the chat made and what it cost.
+8. Survives refresh and dropped connections (re-attaches by response id, and Pollo tasks resume polling), plus Stop.
+9. Invite gate, a read-only demo chat, and starter prompts for the first visit.
+10. Graceful failure: a failed task, out of credit, network lost and upload too large each get their own notice.
 
 ## Next, in priority order
 
-1. Variations and refine on the shot card, a brand kit, and saved Skills (Phase 2b).
+1. Saved Skills (recipes), upscale and extend video, once a live run shows what fal's agent does on its own (Phase 2c).
 2. Login: history that follows the person across devices, plus a per-user spend cap.
 3. A gallery of every generation in a chat, to compare takes.
 4. Audio and 3D outputs, which fal already supports but which need their own players.
@@ -56,7 +61,7 @@ You need **Node 22.22 or newer**. The fal client needs it.
 npm i
 cp .env.example .env.local   # then fill in the values below
 npm run dev                  # http://localhost:5173, with the API served by Vite
-npm test                     # 180 tests: snapshot mapper, API routes, Pollo, hooks and components
+npm test                     # 205 tests: snapshot mapper, API routes, Pollo, hooks and components
 npm run build                # type check, client build, and a check that the server loads as Vercel runs it
 npm run check-key            # free check that FAL_KEY can reach the Agent API (spends nothing)
 ```

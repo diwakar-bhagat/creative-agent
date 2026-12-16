@@ -36,7 +36,7 @@ export function BrandKitButton() {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Trigger asChild>
-        <button type="button" className="min-h-11 self-start text-left leading-[44px] hover:text-fg sm:min-h-0 sm:leading-normal">
+        <button type="button" className="min-h-11 max-w-full self-start truncate text-left leading-[44px] hover:text-fg sm:min-h-0 sm:leading-normal">
           {kit?.name ? `Brand kit · ${kit.name}` : "Brand kit"}
         </button>
       </Dialog.Trigger>

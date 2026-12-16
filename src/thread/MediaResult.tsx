@@ -22,11 +22,14 @@ export function MediaResult({
   onUseInNext,
   buildUp = false,
   onNewAspect,
+  compact = false,
 }: {
   item: Item;
   onUseInNext: (ref: AttachmentRef) => void;
   buildUp?: boolean;
   onNewAspect?: (aspect: string) => void;
+  /** In a takes row: short button words (full names for screen readers), no label. */
+  compact?: boolean;
 }) {
   const [aspects, setAspects] = useState(false);
   const remake = item.kind === "image" && item.source === "pollo" && onNewAspect ? onNewAspect : undefined;
@@ -100,18 +103,21 @@ export function MediaResult({
       )}
       {!expired && (
         <figcaption className="flex flex-wrap items-center gap-1 border-t border-rule px-2 py-1.5">
-          {item.label && <span className="type-label min-w-0 truncate px-2">{item.label}</span>}
+          {item.label && !compact && <span className="type-label min-w-0 truncate px-2">{item.label}</span>}
           <a
             href={item.url}
             download
+            aria-label={compact ? "Download" : undefined}
             target="_blank"
             rel="noreferrer noopener"
-            className="press inline-flex min-h-11 items-center rounded-full px-3 text-[14px] text-muted hover:text-fg sm:min-h-9"
+            className={`press inline-flex min-h-11 items-center rounded-full text-[14px] text-muted hover:text-fg sm:min-h-9 ${compact ? "px-2" : "px-3"}`}
           >
-            Download
+            {compact ? "Save" : "Download"}
           </a>
           <Button
             tone="plain"
+            aria-label={compact ? "Use in next message" : undefined}
+            className={compact ? "px-2" : ""}
             onClick={() =>
               onUseInNext(
                 item.source === "pollo"
@@ -120,11 +126,17 @@ export function MediaResult({
               )
             }
           >
-            Use in next message
+            {compact ? "Use" : "Use in next message"}
           </Button>
           {remake && (
-            <Button tone="plain" aria-expanded={aspects} onClick={() => setAspects((v) => !v)}>
-              New aspect
+            <Button
+              tone="plain"
+              aria-label={compact ? "New aspect" : undefined}
+              className={compact ? "px-2" : ""}
+              aria-expanded={aspects}
+              onClick={() => setAspects((v) => !v)}
+            >
+              {compact ? "Aspect" : "New aspect"}
             </Button>
           )}
           {remake && aspects && (

@@ -76,7 +76,7 @@ export function Thread({ items, onUseInNext, onAction, renderInput, footer, foll
           {rows(items).map((row) =>
             "takes" in row ? (
               <li key={row.key}>
-                <TakesRow items={row.takes} render={render} onKeep={onKeep} />
+                <TakesRow items={row.takes} render={(i) => render(i, true)} onKeep={onKeep} />
               </li>
             ) : (
               <li key={row.key} className={row.item.kind === "user" ? "pt-3 first:pt-0" : ""}>
@@ -90,7 +90,7 @@ export function Thread({ items, onUseInNext, onAction, renderInput, footer, foll
     </div>
   );
 
-  function render(item: ThreadItem): ReactNode {
+  function render(item: ThreadItem, compact = false): ReactNode {
     switch (item.kind) {
       case "user":
         return <UserMessage item={item} />;
@@ -110,6 +110,7 @@ export function Thread({ items, onUseInNext, onAction, renderInput, footer, foll
             item={item}
             onUseInNext={onUseInNext}
             buildUp={fresh.current.get(item.id)}
+            compact={compact}
             onNewAspect={onNewAspect && item.source === "pollo" ? (a) => onNewAspect(item.id.replace(/^pollo:/, ""), a) : undefined}
           />
         );

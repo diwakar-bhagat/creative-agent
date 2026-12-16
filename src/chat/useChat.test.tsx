@@ -73,6 +73,25 @@ describe("useChat", () => {
     expect(bodies.map((b) => b.guided)).toEqual([true, false]);
   });
 
+  test("a Guided message carries the brand line; the chat's title leaves it out", async () => {
+    const f = mockFetch((u) => {
+      if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+      if (u.endsWith("/messages")) return sse([snap("r1", [text("a", "x")], "finished")]);
+      return jsonRes({}, 404);
+    });
+    const { result } = renderHook(() => useChat(undefined, { backoffMs: [0, 0, 0] }));
+    await act(async () => {
+      await result.current.send("a cup", [], { guided: true, brand: "Avoid: neon." });
+    });
+    await act(async () => {
+      await result.current.send("a mug", [], { brand: "Avoid: neon." });
+    });
+    const title = JSON.parse(String((calls(f, "/api/chats", "POST")[0][1] as RequestInit).body)).title;
+    expect(title).toBe("a cup");
+    const bodies = calls(f, "/messages", "POST").map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+    expect(bodies.map((b) => b.text)).toEqual(["a cup\n\nAvoid: neon.", "a mug"]);
+  });
+
   test("send while running is ignored", async () => {
     const f = mockFetch((u) => {
       if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });

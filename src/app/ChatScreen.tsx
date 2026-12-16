@@ -13,7 +13,7 @@ import { ShotCard } from "../thread/ShotCard";
 import { Thread } from "../thread/Thread";
 import { Toast } from "../ui/Toast";
 import { useBuildUp } from "../ui/useBuildUp";
-import { brandLine, forMessage, useBrand } from "../chat/brand";
+import { brandLine, useBrand } from "../chat/brand";
 import { useShown } from "../ui/useShown";
 
 export const MISSING_CHAT = "That chat isn't in this browser.";
@@ -140,7 +140,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
             ref={composer}
             status={chat.status}
             glow={empty}
-            onSend={(t, a, mode) => void chat.send(forMessage(t, mode === "guided", brand), a, { guided: mode === "guided" })}
+            onSend={(t, a, mode) => void chat.send(t, a, { guided: mode === "guided", brand: brandLine(brand) })}
             onStop={() => void chat.stop()}
             uploadContext={uploadContext}
           />

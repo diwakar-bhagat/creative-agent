@@ -64,12 +64,7 @@ export function withBrand(text: string, line: string, max: number): string {
 }
 
 /** Must match MAX_TEXT in api/_routes/chats/[id]/messages.ts. */
-const MAX_MESSAGE = 4000;
-
-/** A message as sent: with the brand line in Guided mode only. */
-export function forMessage(text: string, guided: boolean, k: BrandKit | null): string {
-  return guided ? withBrand(text, brandLine(k), MAX_MESSAGE) : text;
-}
+export const MAX_MESSAGE = 4000;
 
 /** Tells open views (the rail, the chat) that the brand kit changed. */
 export const BRAND_EVENT = "ca-brand";

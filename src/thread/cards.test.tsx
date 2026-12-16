@@ -168,6 +168,15 @@ describe("shot card", () => {
     expect(screen.queryByRole("radiogroup", { name: "Takes for Spin" })).toBeNull();
   });
 
+  test("takes across two steps count as shots", async () => {
+    render(<ShotCard item={shot()} {...handlers()} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Model for Hero image" }), "gpt-image-2");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Model for Close-up" }), "gpt-image-2");
+    await userEvent.click(within(takes("Hero image")).getByRole("radio", { name: "3" }));
+    expect(screen.getByRole("button", { name: "Run on Pollo · 4 shots · $0.21" })).toBeEnabled();
+  });
+
   test("more than 4 shots disables Run with its reason", async () => {
     render(<ShotCard item={shot()} {...handlers()} />);
     await userEvent.click(screen.getByRole("radio", { name: "Pollo" }));

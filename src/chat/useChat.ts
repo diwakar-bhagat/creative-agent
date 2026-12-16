@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { COPY, type AgentAnswer, type AgentPhase, type AttachmentRef, type StreamEvent, type ThreadItem } from "../shared/types";
 import { getChat, patchChat, upsertChat } from "./history";
 import { readSse } from "./sse";
+import { MAX_MESSAGE, withBrand } from "./brand";
 import { summarize } from "./summary";
 
 type End = "finished" | "waiting" | "detached" | "error";
@@ -93,7 +94,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   const busy = useRef(false);
   const live = useRef<AbortController | null>(null);
   const responseId = useRef<string | undefined>(undefined);
-  const lastSend = useRef<{ text: string; attachments: AttachmentRef[]; guided?: boolean } | null>(null);
+  const lastSend = useRef<{ text: string; attachments: AttachmentRef[]; guided?: boolean; brand?: string } | null>(null);
   const creating = useRef<Promise<{ id: string; token: string }> | null>(null);
   /** A chat this hook created: when the URL changes to it, keep the live state and stream. */
   const createdHere = useRef<string | null>(null);
@@ -298,15 +299,17 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
   }, [chatId]);
 
   const send = useCallback(
-    async (text: string, attachments: AttachmentRef[], opts: { guided?: boolean } = {}) => {
+    async (text: string, attachments: AttachmentRef[], opts: { guided?: boolean; brand?: string } = {}) => {
       if (busy.current || (!text.trim() && attachments.length === 0)) return;
       busy.current = true;
       responseId.current = undefined; // the previous turn's run is not this one
       pendingStop.current = false;
-      lastSend.current = { text, attachments, guided: opts.guided };
+      lastSend.current = { text, attachments, guided: opts.guided, brand: opts.brand };
+      // The brand line goes to the agent with a Guided message; the chat's title stays the person's words.
+      const sent = opts.guided && opts.brand ? withBrand(text, opts.brand, MAX_MESSAGE) : text;
       const signal = begin();
       const key = `local-${Date.now()}`;
-      dispatch({ type: "user", key, text, attachments });
+      dispatch({ type: "user", key, text: sent, attachments });
       try {
         const fresh = !chat.current;
         const c = await ensure(titleOf(text, attachments));
@@ -315,7 +318,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
         const res = await fetch(`/api/chats/${c.id}/messages`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ token: c.token, text, attachments, guided: opts.guided === true }),
+          body: JSON.stringify({ token: c.token, text: sent, attachments, guided: opts.guided === true }),
           signal,
         });
         if (res.status === 401) return optsRef.current.onUnauthorized?.();
@@ -382,7 +385,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
       // the dropped send had started a run after all
     } else if (lastSend.current ?? lastTurn) {
       const again = lastSend.current ?? { text: lastTurn!.user.text, attachments: lastTurn!.user.attachments };
-      await send(again.text, again.attachments, { guided: "guided" in again ? again.guided : false });
+      await send(again.text, again.attachments, "guided" in again ? { guided: again.guided, brand: again.brand } : {});
     }
   }, [reattach, recover, send, state.notice, state.turns]);
 
