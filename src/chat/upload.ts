@@ -19,6 +19,24 @@ export class UploadError extends Error {
   }
 }
 
+const THUMB_PX = 320;
+
+/** A small JPEG data URL, or "" if the browser can't read the picture (the chat then shows its name). */
+async function thumbnail(file: File): Promise<string> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, THUMB_PX / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(bmp.width * k));
+    c.height = Math.max(1, Math.round(bmp.height * k));
+    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close();
+    return c.toDataURL("image/jpeg", 0.7);
+  } catch {
+    return "";
+  }
+}
+
 export async function uploadFile(
   file: File,
   ctx: { chat: string; token: string },
@@ -40,7 +58,13 @@ export async function uploadFile(
   if (r.status === 413) throw new UploadError("too-large", ((await r.json()) as { limitMb: number }).limitMb);
   if (r.status === 415) throw new UploadError("unsupported");
   if (!r.ok) throw new UploadError("failed");
-  const { uploadUrl, fileUrl } = (await r.json()) as { uploadUrl: string; fileUrl: string };
+  const { uploadUrl, fileUrl, keepLocal } = (await r.json()) as { uploadUrl: string; fileUrl: string; keepLocal?: boolean };
+  if (keepLocal) {
+    // The mock site: the file never leaves this browser. A small picture stands in for it in the chat.
+    const url = kind === "image" ? await thumbnail(file) : "";
+    onProgress(100);
+    return { kind: kind === "image" ? "image" : "file", url, mimeType: contentType, name: file.name };
+  }
 
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();

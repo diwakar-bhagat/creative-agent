@@ -62,3 +62,24 @@ test("too large is refused before any request", async () => {
   expect(fetch).not.toHaveBeenCalled();
   expect(new UploadError("too-large", 100).message).toBe("Videos up to 100 MB");
 });
+
+test("on the mock site nothing is uploaded: a picture becomes a small preview, a video keeps its name", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ keepLocal: true }), { status: 200 })));
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 1600, height: 800, close() {} })));
+  const send = vi.spyOn(FakeXhr.prototype, "send");
+  const size: number[] = [];
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: (_: unknown, _x: number, _y: number, w: number, h: number) => size.push(w, h) } as never);
+  vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/jpeg;base64,AA");
+  const img = await uploadFile(new File(["x"], "cup.png", { type: "image/png" }), ctx, () => {});
+  expect(img).toEqual({ kind: "image", url: "data:image/jpeg;base64,AA", mimeType: "image/png", name: "cup.png" });
+  expect(size).toEqual([320, 160]);
+  expect(await uploadFile(new File(["x"], "clip.mp4", { type: "video/mp4" }), ctx, () => {})).toEqual({ kind: "file", url: "", mimeType: "video/mp4", name: "clip.mp4" });
+  expect(send).not.toHaveBeenCalled();
+  vi.restoreAllMocks();
+});
+
+test("a picture the browser can't read still attaches, by name", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ keepLocal: true }), { status: 200 })));
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => Promise.reject(new Error("no"))));
+  expect(await uploadFile(new File(["x"], "a.heic", { type: "image/heic" }), ctx, () => {})).toMatchObject({ kind: "image", url: "", name: "a.heic" });
+});

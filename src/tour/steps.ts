@@ -22,7 +22,10 @@ export function homeSteps(mode?: Mode): TourStep[] {
     },
     {
       title: "Add your own picture or video",
-      text: "Attach a file, drop it on the box, or paste a link to it. Up to 4 a message.",
+      text:
+        mode === "mock"
+          ? "Attach a file, drop it on the box, or paste a link to it. Up to 4 a message. While this site is in mock mode, your file stays in this browser."
+          : "Attach a file, drop it on the box, or paste a link to it. Up to 4 a message.",
       target: ['[data-tour="attach"]'],
     },
     {

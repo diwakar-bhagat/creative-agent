@@ -20,6 +20,8 @@ export async function POST(req: Request): Promise<Response> {
   const fileName = String(b.fileName ?? "upload").slice(0, 120);
 
   if (process.env.FAL_MODE === "mock") {
+    // A deployment has nowhere to keep the file, and a mock run never reads it.
+    if (process.env.VERCEL_ENV) return json({ keepLocal: true });
     const id = randomUUID();
     return json({ uploadUrl: `/api/uploads/mock-put?id=${id}`, fileUrl: `/api/uploads/mock-put?id=${id}` });
   }

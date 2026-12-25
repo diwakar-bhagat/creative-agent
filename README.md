@@ -32,7 +32,7 @@ The app says "Mock mode" in its sidebar and in the tour, so nobody mistakes a pl
 | --- | --- | --- |
 | Chat on the fal Agent SDK | Sends a message, streams the agent's state, answers its questions, cancels | [`live-source.ts`](api/_lib/live-source.ts) |
 | Goal in, image or video out | Plan, progress card, then the result in the same place | [`snapshot.ts`](src/shared/snapshot.ts) |
-| Attachments | Files, drag and drop, or a pasted link. Files go straight to fal storage (local only in mock mode) | [`upload.ts`](src/chat/upload.ts), [`uploads.ts`](api/_routes/uploads.ts) |
+| Attachments | Files, drag and drop, or a pasted link. Files go straight to fal storage. In mock mode the file stays in your browser and nothing reads it | [`upload.ts`](src/chat/upload.ts), [`uploads.ts`](api/_routes/uploads.ts) |
 | Saved chats you can reopen | A list per login, and a saved copy that opens even if the server has lost the chat | [`history.ts`](src/chat/history.ts), [`saved.ts`](src/chat/saved.ts) |
 | Login ID and password | Salted scrypt hashes, a signed HttpOnly cookie, sign out, a limit on wrong tries | [`auth.ts`](api/_lib/auth.ts), [`session.ts`](api/_routes/session.ts) |
 
@@ -98,7 +98,7 @@ npm run dev                       # http://localhost:5173
 ```
 
 ```bash
-npm test             # 235 tests
+npm test             # 238 tests
 npm run build        # type check, client build, and a check that the server loads the way Vercel runs it
 npm run check-key    # free: can FAL_KEY reach the Agent API?
 ```

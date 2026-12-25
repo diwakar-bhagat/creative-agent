@@ -61,3 +61,9 @@ test("mock store is off on a deployment", async () => {
   expect((await put("image/png", new Uint8Array([1]))).status).toBe(404);
   expect((await getPut(new Request("http://x/api/uploads/mock-put?id=u1"))).status).toBe(404);
 });
+
+test("a mock deployment tells the browser to keep the file", async () => {
+  process.env.VERCEL_ENV = "production";
+  const r = await POST(req({ ...base, fileName: "a.png", contentType: "image/png", size: 3 }));
+  expect(await r.json()).toEqual({ keepLocal: true });
+});
