@@ -451,3 +451,14 @@ test("leaving the screen drops the stream of a chat created here", async () => {
   h.unmount();
   expect(signal?.aborted).toBe(true);
 });
+
+test("a chat that began with an upload takes its name from the first message", async () => {
+  mockFetch((u) => (u === "/api/chats" ? jsonRes({ id: "c1", token: "t1" }) : u.endsWith("/messages") ? sse([snap("r1", [text("a", "x")], "finished")]) : jsonRes({}, 404)));
+  const { result } = renderHook(() => useChat(undefined));
+  await act(async () => void (await result.current.ensureChat()));
+  expect(getChat("c1")?.title).toBe("New chat");
+  await act(async () => void (await result.current.send("paint my photo", [])));
+  expect(getChat("c1")?.title).toBe("paint my photo");
+  await act(async () => void (await result.current.send("warmer", [])));
+  expect(getChat("c1")?.title).toBe("paint my photo");
+});

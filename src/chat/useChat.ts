@@ -335,10 +335,10 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
       const key = `local-${Date.now()}`;
       dispatch({ type: "user", key, text: sent, attachments });
       try {
-        const fresh = !chat.current;
-        const c = await ensure(titleOf(text, attachments));
-        if (!fresh) patchChat(c.id, { updatedAt: Date.now() });
-        else if (getChat(c.id)?.title === UPLOAD_TITLE) patchChat(c.id, { title: titleOf(text, attachments) });
+        const title = titleOf(text, attachments);
+        const c = await ensure(title);
+        // An upload made the chat before there were any words to name it with.
+        patchChat(c.id, { updatedAt: Date.now(), ...(getChat(c.id)?.title === UPLOAD_TITLE ? { title } : {}) });
         const res = await fetch(`/api/chats/${c.id}/messages`, {
           method: "POST",
           headers: { "content-type": "application/json" },
