@@ -1,7 +1,10 @@
 /** What a visitor made or typed before signing in, so signing in doesn't lose it. This tab only. */
 import type { FreeModel } from "../shared/free-models";
 
-export type Kept = { prompt: string; image?: string; model?: FreeModel; /** Where to go after signing in. */ to?: "/try" };
+/** A picture made before signing in: a tiny preview, and a copy only the server can open. */
+export type Locked = { preview: string; sealed: string; title: string; video: boolean; steps: string[]; model: FreeModel };
+
+export type Kept = { prompt: string; image?: string; model?: FreeModel; locked?: Locked; /** Where to go after signing in. */ to?: "/try" };
 
 const KEY = "ca_kept_v1";
 let memory: Kept | null = null;

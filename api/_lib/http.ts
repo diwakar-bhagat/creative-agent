@@ -1,5 +1,5 @@
 /** Small helpers shared by the route files. */
-import { json, readSession, requireSession, verifyChatToken, type Session } from "./auth.js";
+import { json, mayRun, readSession, requireSession, verifyChatToken, type Session } from "./auth.js";
 
 export { json };
 
@@ -24,6 +24,7 @@ export function authorizeChat(req: Request, chatId: string | undefined, token: s
   const s = requireSession(req);
   if (s instanceof Response) return s;
   if (!chatId || !verifyChatToken(s.ownerId, chatId, token)) return notFound();
+  if (!mayRun(s)) return json({ code: "not-open" }, 403);
   return s;
 }
 

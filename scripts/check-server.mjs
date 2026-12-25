@@ -25,7 +25,7 @@ try {
   for (const top of ["api", "src/shared", "fixtures"]) {
     for await (const file of walk(join(root, top))) {
       const rel = relative(root, file);
-      if (/\.test\.tsx?$/.test(rel)) continue;
+      if (/\.test\.tsx?$|test-db\.ts$/.test(rel)) continue;
       const dest = join(out, rel.replace(/\.ts$/, ".js"));
       await mkdir(dirname(dest), { recursive: true });
       if (rel.endsWith(".ts")) {

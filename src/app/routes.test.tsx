@@ -21,7 +21,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 test("a signed-out visitor sees the home page, not a login wall", async () => {
   at("/", () => jsonRes({ code: "no-session" }, 401));
-  expect(await screen.findByRole("heading", { level: 1, name: "Type a picture" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: /^Make pictures and videos just by typing/ })).toBeInTheDocument();
   expect(screen.queryByLabelText("Login ID")).toBeNull();
 });
 
@@ -51,7 +51,7 @@ test("an empty form asks for both and sends nothing", async () => {
   at("/login", () => jsonRes({}, 404));
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Enter your login ID and password.");
-  expect(fetch).not.toHaveBeenCalled();
+  expect(vi.mocked(fetch).mock.calls.filter(([, i]) => i?.method === "POST")).toEqual([]);
 });
 
 test("a good login goes to a new chat", async () => {

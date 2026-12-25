@@ -1,62 +1,76 @@
-/** Free pictures without a login: a few a day, then sign in. */
-import { json, readSession, readTries, today, triesCookie } from "../_lib/auth.js";
-import { FreeError, freeReady, makePicture } from "../_lib/free-picture.js";
+/**
+ * Free pictures. A visitor's picture is really made, but they get a tiny preview and a locked
+ * copy; try/open.ts opens it after they sign in. try/plan.ts comes first and checks the words.
+ */
+import { json, readSession, readTries, triesCookie, type Session } from "../_lib/auth.js";
+import { dbReady } from "../_lib/db.js";
+import { freeFailure, freeReady, makePicture } from "../_lib/free-picture.js";
 import { body } from "../_lib/http.js";
-import { FREE_A_DAY, FREE_MODELS, FREE_PROMPT_MAX, isFreeModel } from "../../src/shared/free-models.js";
+import { tinyPreview } from "../_lib/preview.js";
+import { seal, unseal } from "../_lib/seal.js";
+import { addressKey, giveBack, take, used } from "../_lib/usage.js";
+import { FREE_A_DAY, FREE_MODELS, isFreeModel } from "../../src/shared/free-models.js";
 
 /** The cookie can be cleared, so an address is also counted. More than one person may share it. */
 const PER_ADDRESS = 6;
 /** Visitors can't use up the whole allowance: the rest is for people who sign in. */
 const VISITORS_A_DAY = 60;
-// In this server's memory only. The hard stop is Cloudflare's own daily allowance.
-let counts = { day: "", all: 0, by: new Map<string, number>() };
 
-/** Tests only. */
-export function resetFree(): void {
-  counts = { day: "", all: 0, by: new Map() };
-}
+/** A visitor needs the database: without accounts they could never open their picture. */
+const isOpen = (s: Session | null) => freeReady() && (Boolean(s) || dbReady());
+const loginKey = (s: Session) => `picture:${s.ownerId}`;
 
-function todayCounts() {
-  if (counts.day !== today()) counts = { day: today(), all: 0, by: new Map() };
-  return counts;
-}
+/** With no database, a login's count falls back to the cookie. */
+const madeToday = async (req: Request, s: Session | null) => (s && dbReady() ? used(loginKey(s)) : readTries(req));
 
 export async function GET(req: Request): Promise<Response> {
-  const signedIn = Boolean(readSession(req));
-  const allowed = signedIn ? FREE_A_DAY.login : FREE_A_DAY.visitor;
-  return json({ ready: freeReady(), signedIn, left: Math.max(0, allowed - readTries(req)) });
+  const s = readSession(req);
+  const allowed: number = s ? FREE_A_DAY.login : FREE_A_DAY.visitor;
+  let made = allowed;
+  let ready = isOpen(s);
+  try {
+    made = await madeToday(req, s);
+  } catch {
+    ready = false;
+  }
+  return json({ ready, signedIn: Boolean(s), accounts: dbReady(), left: Math.max(0, allowed - made), ...(process.env.FAL_MODE === "mock" ? { demoChat: true } : {}) });
 }
 
 export async function POST(req: Request): Promise<Response> {
-  if (!freeReady()) return json({ code: "unavailable" }, 503);
-  const b = await body<{ prompt: string; model: string }>(req);
-  const prompt = typeof b.prompt === "string" ? b.prompt.trim() : "";
-  if (!prompt || prompt.length > FREE_PROMPT_MAX || !isFreeModel(b.model)) return json({ code: "bad-prompt" }, 400);
+  const s = readSession(req);
+  if (!isOpen(s)) return json({ code: "unavailable" }, 503);
+  const b = await body<{ ticket: string; model: string }>(req);
+  const frame = unseal("plan", b.ticket)?.toString("utf8");
+  if (!frame || !isFreeModel(b.model)) return json({ code: "bad-plan" }, 400);
+  if (FREE_MODELS[b.model].needsLogin && !s) return json({ code: "sign-in" }, 401);
 
-  const signedIn = Boolean(readSession(req));
-  if (FREE_MODELS[b.model].needsLogin && !signedIn) return json({ code: "sign-in" }, 401);
-  const made = readTries(req);
-  const allowed = signedIn ? FREE_A_DAY.login : FREE_A_DAY.visitor;
-  if (made >= allowed) return json({ code: signedIn ? "daily-limit" : "sign-in" }, signedIn ? 429 : 401);
-
-  const c = todayCounts();
-  const address = req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "";
-  if (!signedIn) {
-    if (c.all >= VISITORS_A_DAY || (c.by.get(address) ?? 0) >= PER_ADDRESS) return json({ code: "sign-in" }, 401);
-    // Counted before the work, so a burst sent at once can't slip past. Given back if nothing is made.
-    c.all++;
-    c.by.set(address, (c.by.get(address) ?? 0) + 1);
-  }
+  const allowed: number = s ? FREE_A_DAY.login : FREE_A_DAY.visitor;
+  const full = () => json({ code: s ? "daily-limit" : "sign-in" }, s ? 429 : 401);
+  const limits: [string, number][] = !dbReady() ? [] : s ? [[loginKey(s), allowed]] : [[`visitor:${addressKey(req)}`, PER_ADDRESS], ["visitors", VISITORS_A_DAY]];
+  // Counted before the work, so a burst sent at once can't slip past. Given back if nothing is made.
+  const taken: string[] = [];
+  const undo = () => Promise.all(taken.map(giveBack)).catch(() => {});
   try {
-    const picture = await makePicture(prompt, b.model);
-    return json({ ...picture, left: allowed - made - 1 }, 200, { "set-cookie": triesCookie(made + 1) });
-  } catch (e) {
-    const code = e instanceof FreeError ? e.code : "unavailable";
-    // A blocked prompt still used the safety check, so it keeps counting for the address.
-    if (!signedIn && code !== "blocked") {
-      c.all--;
-      c.by.set(address, (c.by.get(address) ?? 1) - 1);
+    const before = readTries(req);
+    if ((!s || !dbReady()) && before >= allowed) return full();
+    let made = before + 1;
+    for (const [key, max] of limits) {
+      const n = await take(key, max);
+      if (n === null) {
+        await undo();
+        return full();
+      }
+      taken.push(key);
+      if (s) made = n;
     }
-    return json({ code }, code === "blocked" ? 422 : code === "used-up" ? 429 : 503);
+    const picture = await makePicture(frame, b.model);
+    const left = allowed - made;
+    if (s) return json({ ...picture, left }, 200, dbReady() ? {} : { "set-cookie": triesCookie(made) });
+    const bytes = Buffer.from(picture.image, "base64");
+    return json({ locked: { preview: tinyPreview(bytes), sealed: seal("picture", bytes) }, left }, 200, { "set-cookie": triesCookie(made) });
+  } catch (e) {
+    await undo();
+    const f = freeFailure(e);
+    return json({ code: f.code }, f.status);
   }
 }

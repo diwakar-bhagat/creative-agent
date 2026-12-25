@@ -1,11 +1,12 @@
 /**
  * Logins, chat ownership and the daily run limit.
- * Logins come from LOGINS (salted scrypt hashes, never passwords). The session is one signed
- * cookie, so the run count resets for someone who clears cookies: the real ceiling on spending
+ * Logins come from LOGINS (added by the owner) or the accounts table (people who signed up),
+ * both as salted scrypt hashes, never passwords. The session is one signed cookie, so the run count resets for someone who clears cookies: the real ceiling on spending
  * is the cost cap on every run.
  */
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { dbReady, query } from "./db.js";
 
 /** Off the main thread, so a sign-in never pauses the live streams this server is sending. */
 const derive = promisify(scrypt) as (password: string, salt: string, length: number) => Promise<Buffer>;
@@ -17,6 +18,8 @@ export type Session = {
   since: number;
   /** Tied to the password: changing it ends every session that used the old one. */
   proof: string;
+  /** They signed up themselves. Nothing changes such a password yet, so the signature is enough. */
+  made?: true;
   day: string;
   runs: number;
   activeResponseId?: string;
@@ -59,16 +62,20 @@ function proofFor(login: string): string | null {
 }
 
 /** A session for a login whose password was just checked. The same person's run count carries over. */
-export function startSession(login: string, before: Session | null = null): Session {
+export function startSession(login: string, before: Session | null = null, made = false): Session {
   const { signedOut: _, ...kept }: Session =
-    before?.login === login ? before : { login, ownerId: ownerIdFor(login), day: today(), runs: 0, since: 0, proof: "" };
-  return { ...kept, since: Date.now(), proof: proofFor(login) ?? "" };
+    before?.login === login && Boolean(before.made) === made
+      ? before
+      : // The prefix keeps a sign-up apart from an added login of the same name.
+        { login, ownerId: ownerIdFor(made ? `made:${login}` : login), day: today(), runs: 0, since: 0, proof: "", ...(made ? { made } : {}) };
+  return { ...kept, since: Date.now(), proof: made ? "" : (proofFor(login) ?? "") };
 }
 
 /** The cookie's session if it is still good: signed in, with a login that still exists. */
 export function readSession(req: Request): Session | null {
   const s = readCookieSession(req);
   if (!s || s.signedOut || !(Date.now() - s.since < MAX_AGE * 1000)) return null;
+  if (s.made) return s;
   const proof = proofFor(s.login);
   return proof && typeof s.proof === "string" && safeEqual(s.proof, proof) ? s : null;
 }
@@ -154,14 +161,33 @@ function logins(): Map<string, { salt: string; hash: string }> {
   return out;
 }
 
-/** The login's name if the password is right, else null. */
-export async function checkLogin(login: string, password: string): Promise<string | null> {
+/**
+ * Who this is if the password is right, else null. Added logins come first and need no database.
+ * Throws if the login could be an account and the database can't answer.
+ */
+export async function checkLogin(login: string, password: string): Promise<{ id: string; made: boolean } | null> {
   const id = login.trim().toLowerCase();
-  const known = logins().get(id);
+  const added = logins().get(id);
+  let known = added;
+  if (!known && id && dbReady()) {
+    const [salt, hash] = String((await query("select hash from accounts where login = $1", [id]))[0]?.hash ?? "").split(":");
+    if (salt && hash) known = { salt, hash };
+  }
   // Hash even when the login is unknown, so the time taken doesn't say which logins exist.
   const [, got] = (await hashPassword(password, known?.salt ?? "no-such-login")).split(":");
-  return known && safeEqual(got, known.hash) ? id : null;
+  return known && safeEqual(got, known.hash) ? { id, made: !added } : null;
 }
+
+/** Makes an account. False if the login ID is taken. */
+export async function createAccount(login: string, password: string): Promise<boolean> {
+  if (logins().has(login)) return false;
+  if ((await query("select 1 from accounts where login = $1", [login])).length) return false;
+  const rows = await query("insert into accounts (login, hash) values ($1, $2) on conflict (login) do nothing returning login", [login, await hashPassword(password)]);
+  return rows.length === 1;
+}
+
+/** While runs cost real money, only logins the owner added may start one. */
+export const mayRun = (s: Session) => !s.made || process.env.FAL_MODE === "mock";
 
 /** The same login always owns the same chats, on any browser and after signing out. */
 export function ownerIdFor(login: string): string {

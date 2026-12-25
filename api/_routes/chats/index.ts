@@ -1,4 +1,4 @@
-import { chatToken, json, requireSession } from "../../_lib/auth.js";
+import { chatToken, json, mayRun, requireSession } from "../../_lib/auth.js";
 import { getAgentSource } from "../../_lib/agent-source.js";
 import { body, upstreamError } from "../../_lib/http.js";
 
@@ -6,6 +6,7 @@ import { body, upstreamError } from "../../_lib/http.js";
 export async function POST(req: Request): Promise<Response> {
   const s = requireSession(req);
   if (s instanceof Response) return s;
+  if (!mayRun(s)) return json({ code: "not-open" }, 403);
   const { title } = await body<{ title: string }>(req);
   try {
     const { id } = await getAgentSource().createConversation(String(title ?? "New chat").slice(0, 80));

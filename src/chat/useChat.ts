@@ -82,6 +82,7 @@ const notice = (text: string, action?: Notice["action"]): Notice => ({ kind: "no
 
 const ERRORS: Record<string, Notice> = {
   "daily-limit": notice("You've used today's 5 runs. Come back tomorrow, or watch the demo chat.", "demo"),
+  "not-open": notice("Paid runs aren't open to new accounts yet. Free pictures are, or watch the demo chat.", "demo"),
   busy: notice("Another message is still running. Wait for it to finish, or stop it first."),
   "out-of-credit": notice(COPY.outOfCredit, "demo"),
   "agent-key": notice("The agent isn't available right now. Try the demo chat.", "demo"),

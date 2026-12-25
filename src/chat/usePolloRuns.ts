@@ -39,6 +39,7 @@ export const TIMEOUT_MS = 10 * 60 * 1000;
 const ERROR_TEXT: Record<string, string> = {
   "out-of-credit": "Pollo is out of credit for this demo.",
   "daily-limit": "You've used today's 5 runs. Come back tomorrow, or watch the demo chat.",
+  "not-open": "Paid runs aren't open to new accounts yet.",
   "over-cap": "That would cost over $0.25, the demo limit.",
   "already-run": "This card already ran on Pollo.",
   "bad-shot": "Check each prompt, then try again.",

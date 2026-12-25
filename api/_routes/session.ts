@@ -29,11 +29,17 @@ export async function POST(req: Request): Promise<Response> {
   count(mine);
   count(address);
 
-  const id = await checkLogin(login, password);
-  if (!id) return json({ code: "bad-login" }, 401);
+  let who: Awaited<ReturnType<typeof checkLogin>>;
+  try {
+    who = await checkLogin(login, password);
+  } catch (e) {
+    console.error("sign-in: database", (e as Error).message);
+    return json({ code: "unavailable" }, 503);
+  }
+  if (!who) return json({ code: "bad-login" }, 401);
   tries.delete(mine);
   tries.delete(address);
-  return new Response(null, { status: 204, headers: { "set-cookie": sessionCookie(startSession(id, readCookieSession(req))) } });
+  return new Response(null, { status: 204, headers: { "set-cookie": sessionCookie(startSession(who.id, readCookieSession(req), who.made)) } });
 }
 
 function triesOf(key: string): number {

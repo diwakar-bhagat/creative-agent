@@ -1,7 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-
-type Phase = "closed" | "opening" | "open" | "closing";
+import type { ReactNode } from "react";
+import { useModalPhase } from "./Modal";
 
 /**
  * Full-size view of one image. Radix handles focus, Esc and the outside click; the
@@ -9,30 +8,10 @@ type Phase = "closed" | "opening" | "open" | "closing";
  * faster on close, and only then unmount.
  */
 export function Lightbox({ src, alt, trigger }: { src: string; alt: string; trigger: ReactNode }) {
-  const [phase, setPhase] = useState<Phase>("closed");
-  const panel = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (phase !== "opening") return;
-    const id = requestAnimationFrame(() => setPhase("open"));
-    return () => cancelAnimationFrame(id);
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase !== "closing") return;
-    const el = panel.current;
-    const ms = el ? parseFloat(getComputedStyle(el).getPropertyValue("--modal-close-dur")) || 150 : 150;
-    const t = setTimeout(() => setPhase("closed"), ms);
-    return () => clearTimeout(t);
-  }, [phase]);
-
-  const cls = phase === "open" ? "is-open" : phase === "closing" ? "is-closing" : "";
+  const { panel, mounted, cls, setOpen } = useModalPhase();
 
   return (
-    <Dialog.Root
-      open={phase !== "closed"}
-      onOpenChange={(o) => setPhase(o ? "opening" : (p) => (p === "closed" ? p : "closing"))}
-    >
+    <Dialog.Root open={mounted} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className={`t-modal fixed inset-0 z-40 bg-black/80 ${cls}`} style={{ transform: "none" }} />

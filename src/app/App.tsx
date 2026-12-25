@@ -34,7 +34,7 @@ function Guarded() {
     };
   }, [attempt]);
   // Home is open to anyone; a chat needs its owner.
-  if (who.is === "out") return id ? <Navigate to="/login" replace /> : <Landing />;
+  if (who.is === "out") return id ? <Navigate to="/login" replace /> : <Landing onEnter={() => setAttempt((n) => n + 1)} />;
   if (who.is === "checking") return <div className="h-dvh" aria-busy="true" />;
   if (who.is === "unknown") {
     return (

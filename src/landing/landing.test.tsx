@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -6,25 +6,35 @@ import { AppRoutes } from "../app/App";
 import { clearKept, keep, readKept, toFile } from "./kept";
 
 const res = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
-type Free = { ready: boolean; signedIn: boolean; left: number };
+type Free = { ready: boolean; signedIn: boolean; accounts?: boolean; left: number };
+const PLAN = { title: "Smooth Ink Flow", video: false, steps: ["Set the pen on paper", "Use window light", "Move in close"], ticket: "T" };
+const LOCKED = { locked: { preview: "data:image/jpeg;base64,/9j/TINY", sealed: "SEALED" }, left: 1 };
+const PICTURE = { image: "/9j/AAAA", mimeType: "image/jpeg" };
 
-function open(path: string, free: Free, made: () => Response = () => res({}, 500)) {
+type Answers = Partial<Record<"plan" | "made" | "account" | "open", () => Response>>;
+
+function open(path: string, free: Free, answers: Answers = {}) {
   let signedIn = free.signedIn;
-  const sent: unknown[] = [];
+  const sent: [string, unknown][] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (u: RequestInfo | URL, i?: RequestInit) => {
       const url = String(u);
+      if (i?.method === "POST") sent.push([url, JSON.parse(String(i.body))]);
       if (url === "/api/session" && i?.method === "POST") {
         signedIn = true;
         return new Response(null, { status: 204 });
       }
-      if (url === "/api/session") return signedIn ? res({ mode: "mock", login: "reviewer", free: free.ready }) : res({ code: "no-session" }, 401);
-      if (url === "/api/try" && i?.method === "POST") {
-        sent.push(JSON.parse(String(i.body)));
-        return made();
+      if (url === "/api/account") {
+        const r = answers.account?.() ?? new Response(null, { status: 204 });
+        signedIn = r.ok;
+        return r;
       }
-      if (url === "/api/try") return res({ ...free, signedIn });
+      if (url === "/api/session") return signedIn ? res({ mode: "mock", login: "reviewer", free: free.ready }) : res({ code: "no-session" }, 401);
+      if (url === "/api/try/plan") return answers.plan?.() ?? res(PLAN);
+      if (url === "/api/try/open") return answers.open?.() ?? (signedIn ? res(PICTURE) : res({ code: "no-session" }, 401));
+      if (url === "/api/try" && i?.method === "POST") return answers.made?.() ?? (signedIn ? res({ ...PICTURE, left: 9 }) : res(LOCKED));
+      if (url === "/api/try") return res({ accounts: true, demoChat: true, ...free, signedIn, left: signedIn ? 10 : free.left });
       return res({}, 404);
     }),
   );
@@ -35,10 +45,15 @@ function open(path: string, free: Free, made: () => Response = () => res({}, 500
   );
   return sent;
 }
+const visitor: Free = { ready: true, signedIn: false, left: 2 };
 
-async function signIn() {
+async function describePicture(words: string) {
+  await screen.findByText(/2 free pictures today/);
+  await userEvent.type(screen.getByLabelText("Describe a picture or video"), words);
+}
+async function fill(password = "tram-42-window") {
   await userEvent.type(await screen.findByLabelText("Login ID"), "reviewer");
-  await userEvent.type(screen.getByLabelText("Password"), "tram-42-window{Enter}");
+  await userEvent.type(screen.getByLabelText("Password"), password);
 }
 
 beforeEach(() => {
@@ -48,53 +63,118 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-test("a visitor makes a picture, then signing in keeps it", async () => {
-  const sent = open("/", { ready: true, signedIn: false, left: 2 }, () => res({ image: "/9j/AAAA", mimeType: "image/jpeg", left: 1 }));
-  await screen.findByText(/2 free pictures left today, no login/);
-  await userEvent.type(screen.getByLabelText("Describe a picture"), "a red kite");
+test("a visitor's picture is planned, made and shown blurred, then a login opens it in place", async () => {
+  const sent = open("/", visitor);
+  await describePicture("a red kite");
   await userEvent.click(screen.getByRole("button", { name: "Make it" }));
-  expect(await screen.findByRole("img", { name: "a red kite" })).toHaveAttribute("src", "data:image/jpeg;base64,/9j/AAAA");
-  expect(sent).toEqual([{ prompt: "a red kite", model: "fast" }]);
-  expect(screen.getByText(/1 free picture left today/)).toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole("button", { name: "Sign in to save or edit it" }));
-  expect(await screen.findByRole("heading", { name: "Sign in to keep your picture" })).toBeInTheDocument();
-  await signIn();
-  expect(await screen.findByRole("heading", { name: "Your picture is here" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Smooth Ink Flow" })).toBeInTheDocument();
+  expect(screen.getByText("Use window light")).toBeInTheDocument();
+  const popup = await screen.findByRole("dialog", { name: "Your picture is ready" });
+  expect(document.body.innerHTML).not.toContain("/9j/AAAA");
+
+  await fill();
+  await userEvent.click(within(popup).getByRole("button", { name: "Create account and see it" }));
+  expect(await screen.findByRole("img", { name: "a red kite" })).toHaveAttribute("src", "data:image/jpeg;base64,/9j/AAAA");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(sent).toEqual([
+    ["/api/try/plan", { prompt: "a red kite" }],
+    ["/api/try", { ticket: "T", model: "fast" }],
+    ["/api/account", { login: "reviewer", password: "tram-42-window" }],
+    ["/api/try/open", { sealed: "SEALED" }],
+  ]);
+
+  expect(screen.getByText(/The chat is in demo mode: it shows/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Save picture" })).toHaveAttribute("download", "picture.jpeg");
-  await userEvent.click(screen.getByRole("button", { name: "Close" }));
-  expect(await screen.findByRole("heading", { name: "What should we make?" })).toBeInTheDocument();
-  expect(readKept()).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Open it in a chat" }));
+  expect(await screen.findByRole("heading", { name: "Your picture is here" })).toBeInTheDocument();
+});
+
+test("someone with a login can sign in from the same popup", async () => {
+  const sent = open("/", visitor);
+  await describePicture("a red kite{Enter}");
+  const popup = await screen.findByRole("dialog");
+  await userEvent.click(within(popup).getByRole("radio", { name: "Sign in" }));
+  await fill();
+  await userEvent.click(within(popup).getByRole("button", { name: "Sign in and see it" }));
+  expect(await screen.findByRole("img", { name: "a red kite" })).toBeInTheDocument();
+  expect(sent.map(([u]) => u)).toContain("/api/session");
+});
+
+test("closing the popup keeps the picture waiting, even after a reload", async () => {
+  open("/", visitor);
+  await describePicture("a red kite{Enter}");
+  await screen.findByRole("dialog");
+  await userEvent.click(screen.getByRole("button", { name: "Not now" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await userEvent.click(screen.getByRole("button", { name: "See it" }));
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  expect(JSON.parse(sessionStorage.getItem("ca_kept_v1")!)).toMatchObject({ prompt: "a red kite", locked: { sealed: "SEALED", title: "Smooth Ink Flow" } });
+});
+
+test("signing in on the login page brings a waiting picture back open", async () => {
+  keep({ prompt: "a red kite", to: "/try", locked: { ...LOCKED.locked, title: "Smooth Ink Flow", video: false, steps: PLAN.steps, model: "fast" } });
+  open("/login", visitor);
+  expect(await screen.findByRole("heading", { name: "Sign in to see your picture" })).toBeInTheDocument();
+  await fill("tram-42-window{Enter}");
+  expect(await screen.findByRole("img", { name: "a red kite" })).toHaveAttribute("src", "data:image/jpeg;base64,/9j/AAAA");
+});
+
+test("a request for a video says plainly that this is the opening frame", async () => {
+  open("/", visitor, { plan: () => res({ ...PLAN, video: true }) });
+  await describePicture("make a ugc video of a pen{Enter}");
+  expect(await screen.findByRole("dialog", { name: "Your opening frame is ready" })).toBeInTheDocument();
+});
+
+test("a taken login ID is said next to the field and the popup stays", async () => {
+  open("/", visitor, { account: () => res({ code: "taken" }, 409) });
+  await describePicture("a red kite{Enter}");
+  await screen.findByRole("dialog");
+  await fill("tram-42-window{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("That login ID is taken. Try another.");
+});
+
+test("a lock that has run out says so and gives the words back", async () => {
+  open("/", visitor, { open: () => res({ code: "bad-lock" }, 400) });
+  await describePicture("a red kite{Enter}");
+  await screen.findByRole("dialog");
+  await fill("tram-42-window{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("That picture ran out after a day. Make it again.");
+  expect(screen.getByLabelText("Describe a picture or video")).toHaveValue("a red kite");
 });
 
 test("with free pictures switched off, the words survive signing in", async () => {
-  const sent = open("/", { ready: false, signedIn: false, left: 0 });
+  const sent = open("/", { ready: false, signedIn: false, accounts: false, left: 0 });
   await screen.findByText("Sign in to make pictures and videos.");
-  await userEvent.type(screen.getByLabelText("Describe a picture"), "a red kite");
+  await userEvent.type(screen.getByLabelText("Describe a picture or video"), "a red kite");
   await userEvent.click(screen.getByRole("button", { name: "Sign in to make it" }));
-  await signIn();
+  await fill("tram-42-window{Enter}");
   await waitFor(() => expect(screen.getByPlaceholderText("Describe an image or video")).toHaveValue("a red kite"));
-  expect(sent).toEqual([]);
+  expect(sent.map(([u]) => u)).toEqual(["/api/session"]);
 });
 
-test("the sharper model asks for a login first and comes back with the words", async () => {
-  const sent = open("/", { ready: true, signedIn: false, left: 2 });
+test("the sharper model asks for a login first, then makes the picture", async () => {
+  const sent = open("/", visitor);
   await userEvent.click(await screen.findByRole("radio", { name: "Sharper" }));
-  await userEvent.type(screen.getByLabelText("Describe a picture"), "a red kite");
-  await userEvent.click(screen.getByRole("button", { name: "Sign in to make it" }));
+  await userEvent.type(screen.getByLabelText("Describe a picture or video"), "a red kite{Enter}");
   expect(sent).toEqual([]);
-  await signIn();
-  expect(await screen.findByLabelText("Describe a picture")).toHaveValue("a red kite");
-  expect(screen.getByRole("radio", { name: "Sharper" })).toBeChecked();
+  await screen.findByRole("dialog", { name: "Sign in to make it" });
+  await fill("tram-42-window{Enter}");
+  expect(await screen.findByRole("img", { name: "a red kite" })).toBeInTheDocument();
+  expect(sent.at(-1)).toEqual(["/api/try", { ticket: "T", model: "sharper" }]);
 });
 
 test("a refused prompt says so and keeps the words", async () => {
-  open("/", { ready: true, signedIn: false, left: 2 }, () => res({ code: "blocked" }, 422));
-  await screen.findByText(/2 free pictures left/);
-  await userEvent.type(screen.getByLabelText("Describe a picture"), "something bad{Enter}");
+  open("/", visitor, { plan: () => res({ code: "blocked" }, 422) });
+  await describePicture("something bad{Enter}");
   expect(await screen.findByRole("alert")).toHaveTextContent("This prompt can't be made here. Try describing something else.");
-  expect(screen.getByLabelText("Describe a picture")).toHaveValue("something bad");
-  expect(screen.queryByText(/free pictures left/)).toBeNull();
+  expect(screen.getByLabelText("Describe a picture or video")).toHaveValue("something bad");
+});
+
+test("pressing a picture on the page fills in the words that made it", async () => {
+  open("/", visitor);
+  await userEvent.click(await screen.findByRole("button", { name: "Use this: Sneaker launch" }));
+  expect(screen.getByLabelText("Describe a picture or video")).toHaveValue("Plain red running shoe mid-air, burst of red and orange powder, dark studio, high speed product photo, no logo");
 });
 
 test("a kept picture becomes a file the message box can upload", () => {

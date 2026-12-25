@@ -3,6 +3,7 @@
  * /api/* request is rewritten here (vercel.json) and handed to its route in api/_routes,
  * which Vercel leaves alone because of the underscore. The dev server routes through here too.
  */
+import * as account from "./_routes/account.js";
 import * as chat from "./_routes/chats/[id].js";
 import * as messages from "./_routes/chats/[id]/messages.js";
 import * as chats from "./_routes/chats/index.js";
@@ -13,6 +14,8 @@ import * as cancel from "./_routes/responses/[id]/cancel.js";
 import * as stream from "./_routes/responses/[id]/stream.js";
 import * as session from "./_routes/session.js";
 import * as free from "./_routes/try.js";
+import * as freeOpen from "./_routes/try/open.js";
+import * as freePlan from "./_routes/try/plan.js";
 import * as uploads from "./_routes/uploads.js";
 import * as mockPut from "./_routes/uploads/mock-put.js";
 
@@ -30,7 +33,10 @@ const ROUTES: [RegExp, Route][] = [
   [/^\/api\/responses\/[^/]+\/stream$/, stream],
   [/^\/api\/responses\/[^/]+\/answer$/, answer],
   [/^\/api\/responses\/[^/]+\/cancel$/, cancel],
+  [/^\/api\/account$/, account],
   [/^\/api\/try$/, free],
+  [/^\/api\/try\/plan$/, freePlan],
+  [/^\/api\/try\/open$/, freeOpen],
   [/^\/api\/uploads$/, uploads],
   [/^\/api\/uploads\/mock-put$/, mockPut],
   [/^\/api\/pollo\/runs$/, polloRuns],

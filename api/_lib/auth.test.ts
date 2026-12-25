@@ -84,8 +84,8 @@ describe("takeRun", () => {
 
 describe("logins", () => {
   test("the right password gives the login, a wrong one or an unknown login gives null", async () => {
-    expect(await checkLogin("reviewer", "tram-42-window")).toBe("reviewer");
-    expect(await checkLogin(" Reviewer ", "tram-42-window")).toBe("reviewer");
+    expect(await checkLogin("reviewer", "tram-42-window")).toEqual({ id: "reviewer", made: false });
+    expect(await checkLogin(" Reviewer ", "tram-42-window")).toEqual({ id: "reviewer", made: false });
     expect(await checkLogin("reviewer", "Tram-42-window")).toBeNull();
     expect(await checkLogin("reviewer", "coffee-7-linen")).toBeNull();
     expect(await checkLogin("nobody", "tram-42-window")).toBeNull();

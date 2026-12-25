@@ -21,8 +21,8 @@ The app says "Mock mode" in its sidebar and in the tour, so nobody mistakes a pl
 
 ## Try it in three minutes
 
-1. Open the live link. The home page is open to anyone: type a picture and it is made there and then, twice a day without a login. Signing in keeps it.
-2. Sign in with the login ID and password from my email.
+1. Open the live link. The home page is open to anyone: describe a picture and an agent plans it and really makes it, twice a day without a login. You see it blurred. A login opens it in place. Ask for a video and you get its opening frame, and the page says so.
+2. Sign in with the login ID and password from my email, or create an account.
 3. Take the tour. It opens once for a new login and points at each part of the screen. "Take the tour" in the sidebar opens it again.
 4. Send a message in **Guided**. The agent plans, shows the price and stops. Press **Run on fal**.
 5. Reload the page, then open the chat from the sidebar. It is still there.
@@ -36,7 +36,7 @@ The app says "Mock mode" in its sidebar and in the tour, so nobody mistakes a pl
 | Goal in, image or video out | Plan, progress card, then the result in the same place | [`snapshot.ts`](src/shared/snapshot.ts) |
 | Attachments | Files, drag and drop, or a pasted link. Files go straight to fal storage. In mock mode the file stays in your browser and nothing reads it | [`upload.ts`](src/chat/upload.ts), [`uploads.ts`](api/_routes/uploads.ts) |
 | Saved chats you can reopen | A list per login, and a saved copy that opens even if the server has lost the chat | [`history.ts`](src/chat/history.ts), [`saved.ts`](src/chat/saved.ts) |
-| Login ID and password | Salted scrypt hashes, a signed HttpOnly cookie, sign out, a limit on wrong tries | [`auth.ts`](api/_lib/auth.ts), [`session.ts`](api/_routes/session.ts) |
+| Login ID and password | Create an account, or use one I added. Salted scrypt hashes, a signed HttpOnly cookie, sign out, a limit on wrong tries | [`auth.ts`](api/_lib/auth.ts), [`session.ts`](api/_routes/session.ts) |
 
 Beyond the brief: a home page where anyone can try a picture before signing in, with a switch
 between two free models ([`try.ts`](api/_routes/try.ts)), Auto or Guided, [Pollo](https://pollo.ai) as a second engine, up to three takes
@@ -70,14 +70,17 @@ Follow one message through the code:
 | Updates can arrive late or twice | Each update replaces the state; nothing is appended | Sends more bytes than a diff would |
 | A public link can spend real money | $0.25 cap a run, 5 runs a day, and a price before you approve | Some requests are refused |
 | Real AI runs are slow, paid and vary | Mock and live share one interface | Mock proves my code, not fal's behaviour |
-| A leaked database of passwords hurts people | Only salted hashes, held in an environment variable | Adding a login needs a redeploy |
+| A leaked database of passwords hurts people | Only salted hashes. Accounts are in Postgres, and logins I add are in an environment variable, so those still work if the database is down | Two places to look |
+| A CSS blur can be switched off by anyone | The browser gets a 24-pixel preview and an encrypted copy that only the server can open, after sign-in | The locked copy runs out after a day |
 | Two days, one builder | No database | History stays in one browser |
 
 ## Known limits
 
 - **No real generation yet.** See the table at the top. The shapes of a live guided run (price, model per step, a rejected plan) are unverified, and so are uploads to fal storage from the browser.
 - **History stays in one browser.** Sign in on another device and the list is empty. Up to 30 chats keep a saved copy. Links to fal's media can expire, and the card then says so.
-- **Limits are light.** The run count lives in the signed cookie, so replaying an old cookie resets it. Wrong password tries are counted in the server's memory, so a fresh server starts from zero. The cost cap is the real ceiling.
+- **Limits are light.** Free pictures and sign-ups are counted in the database. The chat's run count lives in the signed cookie, so replaying an old cookie resets it. Wrong password tries are counted in the server's memory, so a fresh server starts from zero. The cost cap is the real ceiling.
+- **A forgotten password can't be reset.** Accounts have no email yet. The sign-up form says so.
+- **New accounts can't start paid runs.** While runs cost real money, only logins I add can start one.
 - **Signing out ends the session in that browser only.** A copy of the cookie taken earlier works until 30 days after sign-in, or until the password changes or the login is removed.
 - **Anyone using the same browser profile can read its saved chats** with developer tools, even after you sign out.
 - **Mock chats live in one server's memory.** When Vercel starts a new one, the app opens the saved copy and carries on from there.
@@ -101,7 +104,7 @@ npm run dev                       # http://localhost:5173
 ```
 
 ```bash
-npm test             # 255 tests
+npm test             # 281 tests
 npm run build        # type check, client build, and a check that the server loads the way Vercel runs it
 npm run check-key    # free: can FAL_KEY reach the Agent API?
 ```
@@ -112,6 +115,7 @@ npm run check-key    # free: can FAL_KEY reach the Agent API?
 | `FAL_MODE` | `live` (default) or `mock` |
 | `POLLO_API_KEY` | Pollo key. Server only, unused in mock mode |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Free pictures from FLUX.2 on Workers AI. Server only. Leave empty to switch them off. Keep the Cloudflare account on its free plan, so runs past the daily allowance fail instead of costing money |
+| `DATABASE_URL` | Neon Postgres, for accounts and daily limits. The tables are made on first use. Leave empty to switch sign-up and visitors' free pictures off |
 | `LOGINS` | `id:salt:hash` entries, separated by commas. `npm run add-login` writes them. Never a password |
 | `SESSION_SECRET` | 32 or more random characters: `openssl rand -hex 32`. Changing it signs everyone out and closes their old chats |
 
