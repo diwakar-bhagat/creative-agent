@@ -19,8 +19,14 @@ function at(path: string, route: (u: string, i?: RequestInit) => Response) {
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
-test("401 redirects to the login page", async () => {
+test("a signed-out visitor sees the home page, not a login wall", async () => {
   at("/", () => jsonRes({ code: "no-session" }, 401));
+  expect(await screen.findByRole("heading", { level: 1, name: "Type a picture" })).toBeInTheDocument();
+  expect(screen.queryByLabelText("Login ID")).toBeNull();
+});
+
+test("a chat still needs its owner to sign in", async () => {
+  at("/c/abc", () => jsonRes({ code: "no-session" }, 401));
   expect(await screen.findByLabelText("Login ID")).toBeInTheDocument();
   expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
   expect(screen.getByRole("link", { name: "See an example chat" })).toHaveAttribute("href", "/demo");

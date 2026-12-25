@@ -1,4 +1,5 @@
 import { checkLogin, json, readCookieSession, readSession, sessionCookie, startSession } from "../_lib/auth.js";
+import { freeReady } from "../_lib/free-picture.js";
 import { body } from "../_lib/http.js";
 
 const MAX_TRIES = 10;
@@ -53,7 +54,7 @@ function count(key: string): void {
 export async function GET(req: Request): Promise<Response> {
   const s = readSession(req);
   if (!s) return json({ code: "no-session" }, 401);
-  return json({ mode: process.env.FAL_MODE === "mock" ? "mock" : "live", login: s.login });
+  return json({ mode: process.env.FAL_MODE === "mock" ? "mock" : "live", login: s.login, ...(freeReady() ? { free: true } : {}) });
 }
 
 /** Sign out. */

@@ -25,6 +25,8 @@ function storedMode(): Mode {
 
 export type ComposerHandle = {
   addArtifact(ref: AttachmentRef): void;
+  /** Uploads files as if they were picked or dropped. */
+  addFiles(files: File[]): void;
   fill(text: string): void;
   openPicker(): void;
 };
@@ -114,6 +116,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
       const isImage = (r.mimeType ?? "").startsWith("image/");
       setItems((xs) => (xs.some((x) => x.ref?.kind === "artifact" && r.kind === "artifact" && x.ref.artifactId === r.artifactId) ? xs : [...xs, { key: key(), name, preview: r.url, isImage, status: "done", pct: 100, ref: r }]));
       box.current?.focus();
+    },
+    addFiles(files) {
+      void addFiles(files);
     },
     fill(t) {
       setText(t);

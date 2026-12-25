@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "../ui/Button";
+import { readKept } from "../landing/kept";
 import { headerLink, PageHeader } from "../ui/PageHeader";
 
 const ERRORS: Record<number, string> = {
@@ -18,6 +19,7 @@ export function Login() {
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [kept] = useState(readKept);
   const passwordBox = useRef<HTMLInputElement>(null);
 
   async function submit(e: React.FormEvent) {
@@ -32,7 +34,7 @@ export function Login() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ login, password }),
       });
-      if (r.ok) return navigate("/", { replace: true });
+      if (r.ok) return navigate(kept?.to ?? "/", { replace: true });
       setError(ERRORS[r.status] ?? "Something went wrong on our side. Try again.");
       passwordBox.current?.select();
     } catch {
@@ -56,8 +58,11 @@ export function Login() {
       />
       <main className="mx-auto flex w-full max-w-[600px] flex-1 flex-col justify-center gap-8 px-4 pb-16 sm:px-6">
         <div className="flex flex-col items-center gap-3 text-center">
-          <h1 className="type-display">Make images and short videos</h1>
-          <p className="max-w-[440px] text-[16px] text-muted">Say what you want in plain words. An agent plans it, shows you the price and makes it.</p>
+          <h1 className="type-display">{kept?.image ? "Sign in to keep your picture" : "Make images and short videos"}</h1>
+          <p className="max-w-[440px] text-[16px] text-muted">{kept?.image
+              ? "It's waiting in this tab. You can save it, or use it in a message."
+              : "Say what you want in plain words. An agent plans it, shows you the price and makes it."}
+          </p>
         </div>
         <form onSubmit={submit} noValidate className="mx-auto flex w-full max-w-[400px] flex-col gap-4">
           <div className="flex flex-col gap-2">

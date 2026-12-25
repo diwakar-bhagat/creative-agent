@@ -92,6 +92,21 @@ export function sessionCookie(s: Session): string {
   return `${COOKIE}=${signSession(s)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${MAX_AGE}${secure}`;
 }
 
+const TRIES = "ca_free";
+
+/** Free pictures made today, from a signed cookie. A broken or old cookie counts as none. */
+export function readTries(req: Request): number {
+  const [day, n, sig] = (readCookie(req.headers.get("cookie"), TRIES) ?? "").split(".");
+  if (day !== today() || !n || !sig || !safeEqual(sig, mac(`free:${day}:${n}`))) return 0;
+  return Number(n) || 0;
+}
+
+export function triesCookie(n: number): string {
+  const day = today();
+  const secure = process.env.VERCEL_ENV || process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${TRIES}=${day}.${n}.${mac(`free:${day}:${n}`)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${secure}`;
+}
+
 export function chatToken(ownerId: string, conversationId: string): string {
   return mac(`chat:${ownerId}:${conversationId}`);
 }

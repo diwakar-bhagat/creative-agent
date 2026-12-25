@@ -12,6 +12,7 @@ import * as answer from "./_routes/responses/[id]/answer.js";
 import * as cancel from "./_routes/responses/[id]/cancel.js";
 import * as stream from "./_routes/responses/[id]/stream.js";
 import * as session from "./_routes/session.js";
+import * as free from "./_routes/try.js";
 import * as uploads from "./_routes/uploads.js";
 import * as mockPut from "./_routes/uploads/mock-put.js";
 
@@ -29,6 +30,7 @@ const ROUTES: [RegExp, Route][] = [
   [/^\/api\/responses\/[^/]+\/stream$/, stream],
   [/^\/api\/responses\/[^/]+\/answer$/, answer],
   [/^\/api\/responses\/[^/]+\/cancel$/, cancel],
+  [/^\/api\/try$/, free],
   [/^\/api\/uploads$/, uploads],
   [/^\/api\/uploads\/mock-put$/, mockPut],
   [/^\/api\/pollo\/runs$/, polloRuns],

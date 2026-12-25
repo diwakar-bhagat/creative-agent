@@ -11,6 +11,8 @@ import { ApprovalCard } from "../thread/ApprovalCard";
 import { QuestionCard } from "../thread/QuestionCard";
 import { ShotCard } from "../thread/ShotCard";
 import { Thread } from "../thread/Thread";
+import { clearKept, readKept, toFile, type Kept } from "../landing/kept";
+import { KeptPicture } from "../landing/KeptPicture";
 import { setAccount } from "../chat/account";
 import { markTourSeen, tourSeen } from "../tour/seen";
 import { homeSteps } from "../tour/steps";
@@ -24,7 +26,7 @@ export const SAVED_COPY = "Opened the copy saved in this browser.";
 export const MISSING_CHAT = "That chat isn't in this browser.";
 
 /** Rail + thread + composer for one chat (or a new one at /). */
-export function ChatScreen({ mode, login }: { mode?: "live" | "mock"; login?: string }) {
+export function ChatScreen({ mode, login, free }: { mode?: "live" | "mock"; login?: string; free?: boolean }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -59,8 +61,20 @@ export function ChatScreen({ mode, login }: { mode?: "live" | "mock"; login?: st
   const ranHere = useRanHere(id, chat.status === "running") || pollo.live;
   useBuildUp(composerBox, empty, { variant: "generation", onceKey: "built-up" });
 
+  // From the home page: a picture waits here to be used; words go straight into the box.
+  const [kept, setKept] = useState<Kept | null>(() => (id ? null : readKept()));
+  const dropKept = () => {
+    clearKept();
+    setKept(null);
+  };
+  useEffect(() => {
+    if (!kept || kept.image) return;
+    composer.current?.fill(kept.prompt);
+    dropKept();
+  }, [kept]);
+
   // Opens by itself once per login, on the empty screen it explains.
-  const [tour, setTour] = useState(() => !id && !!login && !tourSeen(login));
+  const [tour, setTour] = useState(() => !id && !!login && !tourSeen(login) && !readKept()?.image);
   const closeTour = () => {
     if (login) markTourSeen(login);
     setTour(false);
@@ -83,6 +97,7 @@ export function ChatScreen({ mode, login }: { mode?: "live" | "mock"; login?: st
       mode={mode}
       onNavigate={onNavigate}
       login={login}
+      free={free}
       onTour={() => {
         if (id) navigate("/");
         setTour(true);
@@ -138,7 +153,19 @@ export function ChatScreen({ mode, login }: { mode?: "live" | "mock"; login?: st
             keeps the same place among main's children in both layouts, so it never remounts. */}
         {empty ? (
           <div className="flex flex-1 flex-col justify-end px-4 pt-12 pb-6 sm:px-6">
-            <EmptyHeading />
+            {kept?.image ? (
+              <KeptPicture
+                prompt={kept.prompt}
+                image={kept.image}
+                onUse={() => {
+                  composer.current?.addFiles([toFile(kept.image!)]);
+                  dropKept();
+                }}
+                onClose={dropKept}
+              />
+            ) : (
+              <EmptyHeading />
+            )}
           </div>
         ) : chat.loading ? (
           // Thread mounts once the chat has loaded, so what it loaded counts as already there.

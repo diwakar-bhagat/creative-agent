@@ -12,6 +12,7 @@ Product Engineering Intern assignment.
 | --- | --- |
 | The app: login, chat, live progress, attachments, saved chats, tour | Real and running at the link above |
 | The code that calls the fal Agent SDK | Written against the SDK's types and tested with a stand-in client. **It has not completed a real run yet** |
+| Free pictures on the home page | Built and tested with a stand-in. Off until a Cloudflare token is set, and **no real picture has been made with it yet** |
 | Images and videos on the live site | **Placeholders.** The site is in mock mode: it replays scripted agent runs and charges nothing |
 | Why | The fal key returns 403, "This API key requires the AGENT preset permissions", and the account needs credit |
 | What switches it on | A key with the AGENT preset, credit, and `FAL_MODE=live`. No code change is planned, but a first real run may show something to fix |
@@ -20,11 +21,12 @@ The app says "Mock mode" in its sidebar and in the tour, so nobody mistakes a pl
 
 ## Try it in three minutes
 
-1. Open the live link and sign in with the login ID and password from my email.
-2. Take the tour. It opens once for a new login and points at each part of the screen. "Take the tour" in the sidebar opens it again.
-3. Send a message in **Guided**. The agent plans, shows the price and stops. Press **Run on fal**.
-4. Reload the page, then open the chat from the sidebar. It is still there.
-5. Put `drop` in a message to cut the connection mid-run, or `fail` to see a failed task. More words are [below](#mock-mode).
+1. Open the live link. The home page is open to anyone: type a picture. If free pictures are switched on it is made there and then, and signing in keeps it. If not, your words come with you through the login.
+2. Sign in with the login ID and password from my email.
+3. Take the tour. It opens once for a new login and points at each part of the screen. "Take the tour" in the sidebar opens it again.
+4. Send a message in **Guided**. The agent plans, shows the price and stops. Press **Run on fal**.
+5. Reload the page, then open the chat from the sidebar. It is still there.
+6. Put `drop` in a message to cut the connection mid-run, or `fail` to see a failed task. More words are [below](#mock-mode).
 
 ## What was asked, and where it is
 
@@ -36,7 +38,8 @@ The app says "Mock mode" in its sidebar and in the tour, so nobody mistakes a pl
 | Saved chats you can reopen | A list per login, and a saved copy that opens even if the server has lost the chat | [`history.ts`](src/chat/history.ts), [`saved.ts`](src/chat/saved.ts) |
 | Login ID and password | Salted scrypt hashes, a signed HttpOnly cookie, sign out, a limit on wrong tries | [`auth.ts`](api/_lib/auth.ts), [`session.ts`](api/_routes/session.ts) |
 
-Beyond the brief: Auto or Guided, [Pollo](https://pollo.ai) as a second engine, up to three takes
+Beyond the brief: a home page where anyone can try a picture before signing in, with a switch
+between two free models ([`try.ts`](api/_routes/try.ts)), Auto or Guided, [Pollo](https://pollo.ai) as a second engine, up to three takes
 side by side, a brand kit, a cost cap, and the guided tour ([`src/tour`](src/tour)).
 
 ## How it works
@@ -98,7 +101,7 @@ npm run dev                       # http://localhost:5173
 ```
 
 ```bash
-npm test             # 239 tests
+npm test             # 255 tests
 npm run build        # type check, client build, and a check that the server loads the way Vercel runs it
 npm run check-key    # free: can FAL_KEY reach the Agent API?
 ```
@@ -108,6 +111,7 @@ npm run check-key    # free: can FAL_KEY reach the Agent API?
 | `FAL_KEY` | fal key with the **AGENT** preset. Server only |
 | `FAL_MODE` | `live` (default) or `mock` |
 | `POLLO_API_KEY` | Pollo key. Server only, unused in mock mode |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Free pictures from FLUX.2 on Workers AI. Server only. Leave empty to switch them off. Keep the Cloudflare account on its free plan, so runs past the daily allowance fail instead of costing money |
 | `LOGINS` | `id:salt:hash` entries, separated by commas. `npm run add-login` writes them. Never a password |
 | `SESSION_SECRET` | 32 or more random characters: `openssl rand -hex 32`. Changing it signs everyone out and closes their old chats |
 

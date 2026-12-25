@@ -12,6 +12,8 @@ type Props = {
   onNavigate?: () => void;
   /** Who is signed in. */
   login?: string;
+  /** Free pictures are switched on. */
+  free?: boolean;
   onTour?: () => void;
   onSignOut?: () => void;
 };
@@ -19,7 +21,7 @@ type Props = {
 const row = "min-h-11 self-start text-left leading-[44px] hover:text-fg sm:min-h-0 sm:leading-normal";
 
 /** This browser's chats, newest first: each row its name, what it made and what it cost. */
-export function HistoryRail({ activeId, mode, onNavigate, login, onTour, onSignOut }: Props) {
+export function HistoryRail({ activeId, mode, onNavigate, login, free, onTour, onSignOut }: Props) {
   const [chats, setChats] = useState(listChats);
   useEffect(() => {
     const refresh = () => setChats(listChats());
@@ -82,6 +84,11 @@ export function HistoryRail({ activeId, mode, onNavigate, login, onTour, onSignO
       <div className="flex flex-col gap-1 border-t border-rule px-5 py-3 type-label">
         {mode === "mock" && <span data-tour="mock">Mock mode: replays examples, makes nothing new</span>}
         <BrandKitButton />
+        {free && (
+          <Link to="/try" onClick={onNavigate} className={row}>
+            Free pictures
+          </Link>
+        )}
         <Link to="/demo" onClick={onNavigate} className="min-h-11 self-start leading-[44px] hover:text-fg sm:min-h-0 sm:leading-normal">
           Example chat
         </Link>
