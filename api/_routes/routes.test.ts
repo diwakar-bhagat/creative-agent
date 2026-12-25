@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { setAgentSource, type AgentSource } from "../_lib/agent-source.js";
 import guidedFixture from "../../fixtures/runs/guided.json" with { type: "json" };
 import { createMockSource } from "../_lib/mock-source.js";
-import { POST as postSession } from "./session.js";
+import { hashPassword } from "../_lib/auth.js";
+import { DELETE as deleteSession, GET as getSession, POST as postSession, resetAttempts } from "./session.js";
 import { POST as postChat } from "./chats/index.js";
 import { GET as getChat } from "./chats/[id].js";
 import { POST as postMessage } from "./chats/[id]/messages.js";
@@ -16,10 +17,14 @@ import { createMockPollo, setPolloClient, type PolloClient } from "../_lib/pollo
 import { COPY, type AgentSnapshot, type StreamEvent } from "../../src/shared/types.js";
 
 const B = "http://localhost";
+const GOOD = { login: "reviewer", password: "tram-42-window" };
+const OTHER = { login: "diwakar", password: "coffee-7-linen" };
+const LOGINS = (await Promise.all([GOOD, OTHER].map(async (l) => `${l.login}:${await hashPassword(l.password)}`))).join(",");
 
 beforeEach(() => {
   process.env.SESSION_SECRET = "test-secret-0123456789abcdef0123456789abcdef";
-  process.env.INVITE_CODES = "tram-42";
+  process.env.LOGINS = LOGINS;
+  resetAttempts();
   setAgentSource(createMockSource({ delayMs: 0 }));
   setPolloClient(createMockPollo());
 });
@@ -32,6 +37,7 @@ function post(path: string, body: unknown, cookie?: string) {
   });
 }
 const get = (path: string, cookie?: string) => new Request(B + path, { headers: cookie ? { cookie } : {} });
+const sessionOf = (r: Response) => JSON.parse(Buffer.from(cookieOf(r).split("=")[1].split(".")[0], "base64url").toString());
 const cookieOf = (r: Response) => (r.headers.get("set-cookie") ?? "").split(";")[0];
 
 async function events(r: Response): Promise<StreamEvent[]> {
@@ -42,8 +48,8 @@ async function events(r: Response): Promise<StreamEvent[]> {
     .map((b) => JSON.parse(b.slice(6)) as StreamEvent);
 }
 
-async function login() {
-  const r = await postSession(post("/api/session", { code: "tram-42" }));
+async function login(as = GOOD) {
+  const r = await postSession(post("/api/session", as));
   return cookieOf(r);
 }
 async function newChat(cookie: string) {
@@ -55,27 +61,58 @@ async function send(cookie: string, chat: { id: string; token: string }, text: s
 }
 
 describe("session", () => {
-  test("session with good code sets cookie", async () => {
-    const r = await postSession(post("/api/session", { code: " TRAM-42 " }));
+  test("login ID and password set the cookie", async () => {
+    const r = await postSession(post("/api/session", GOOD));
     expect(r.status).toBe(204);
     expect(r.headers.get("set-cookie")).toMatch(/^ca_session=.+HttpOnly/);
+    const who = await getSession(get("/api/session", cookieOf(r)));
+    expect(await who.json()).toMatchObject({ login: "reviewer" });
   });
 
-  test("session with bad code 401", async () => {
-    const r = await postSession(post("/api/session", { code: "nope" }));
-    expect(r.status).toBe(401);
-    expect(await r.json()).toEqual({ code: "bad-invite" });
+  test("a wrong password and an unknown login look the same", async () => {
+    for (const bad of [{ ...GOOD, password: "nope" }, { login: "nobody", password: "nope" }, { code: "tram-42" }, {}]) {
+      const r = await postSession(post("/api/session", bad));
+      expect(r.status).toBe(401);
+      expect(await r.json()).toEqual({ code: "bad-login" });
+    }
   });
 
-  test("re-entering the code keeps the day's run count", async () => {
+  test("ten wrong tries lock that login out for a while, others still get in", async () => {
+    const burst = await Promise.all(Array.from({ length: 12 }, () => postSession(post("/api/session", { ...GOOD, password: "nope" }))));
+    expect(burst.map((r) => r.status).sort()).toEqual([...Array(10).fill(401), 429, 429]);
+    const r = await postSession(post("/api/session", GOOD));
+    expect(r.status).toBe(429);
+    expect(await r.json()).toEqual({ code: "too-many" });
+    expect((await postSession(post("/api/session", OTHER))).status).toBe(204);
+  });
+
+  test("trying many login IDs from one address is limited too", async () => {
+    const tries = await Promise.all(
+      Array.from({ length: 42 }, (_, i) => postSession(post("/api/session", { login: `guess${i}`, password: "nope" }))),
+    );
+    expect(tries.filter((r) => r.status === 429)).toHaveLength(2);
+  });
+
+  test("signing out ends the session, and signing back in keeps the day's runs and the chats", async () => {
     let cookie = await login();
     const chat = await newChat(cookie);
     const r = await send(cookie, chat, "a cup");
     await r.text();
     cookie = cookieOf(r);
-    const again = await postSession(post("/api/session", { code: "tram-42" }, cookie));
-    const s = JSON.parse(Buffer.from(cookieOf(again).split("=")[1].split(".")[0], "base64url").toString());
-    expect(s.runs).toBe(1);
+    const out = await deleteSession(new Request(`${B}/api/session`, { method: "DELETE", headers: { cookie } }));
+    expect(out.status).toBe(204);
+    const gone = cookieOf(out);
+    expect((await getSession(get("/api/session", gone))).status).toBe(401);
+    const again = await postSession(post("/api/session", GOOD, gone));
+    expect(sessionOf(again).runs).toBe(1);
+    expect((await getChat(get(`/api/chats/${chat.id}?token=${chat.token}`, cookieOf(again)))).status).toBe(200);
+  });
+
+  test("switching login on one browser doesn't carry the session over", async () => {
+    const a = await login();
+    const b = await postSession(post("/api/session", OTHER, a));
+    expect(sessionOf(b)).toMatchObject({ login: "diwakar", runs: 0 });
+    expect(sessionOf(b).ownerId).not.toBe(sessionOf(await postSession(post("/api/session", GOOD))).ownerId);
   });
 });
 
@@ -87,7 +124,7 @@ describe("chats", () => {
 
   test("GET chat with foreign token → 404", async () => {
     const a = await login();
-    const b = await login();
+    const b = await login(OTHER);
     const chat = await newChat(a);
     expect((await getChat(get(`/api/chats/${chat.id}?token=${chat.token}`, a))).status).toBe(200);
     expect((await getChat(get(`/api/chats/${chat.id}?token=${chat.token}`, b))).status).toBe(404);
@@ -310,7 +347,6 @@ describe("pollo", () => {
     expect(s.runs).toBe(1);
   });
 
-  const sessionOf = (r: Response) => JSON.parse(Buffer.from(cookieOf(r).split("=")[1].split(".")[0], "base64url").toString());
 
   test("a guided card's Pollo run uses the run its message already took, once", async () => {
     const cookie = await login();
@@ -349,7 +385,7 @@ describe("pollo", () => {
 
   test("status needs this session's ticket, then reports the result", async () => {
     const cookie = await login();
-    const other = await login();
+    const other = await login(OTHER);
     const chat = await newChat(cookie);
     const t = ((await (await run(cookie, chat, [img])).json()) as Run).tasks[0];
     expect((await status(t.taskId!, "forged", cookie)).status).toBe(404);
@@ -424,4 +460,14 @@ describe("pollo", () => {
     const r = await run(cookie, chat, [img]);
     expect(r.status).toBe(429);
   });
+});
+
+test("a chat the mock server forgot takes a new message, but only from its owner", async () => {
+  const cookie = await login();
+  const chat = await newChat(cookie);
+  setAgentSource(createMockSource({ delayMs: 0 })); // a fresh instance
+  const r = await send(cookie, chat, "a cup");
+  expect(r.status).toBe(200);
+  expect((await events(r)).at(-1)).toMatchObject({ phase: "finished" });
+  expect((await send(await login(OTHER), chat, "a cup")).status).toBe(404);
 });

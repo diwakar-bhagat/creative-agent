@@ -228,3 +228,15 @@ h2 {
 .composer-card:has([aria-invalid="true"]):focus-within {
   --cmp-ring: 0 0 0 1px var(--danger);
 }
+
+/* The guided tour: a hole in the dimmed page. */
+.tour-spot {
+  box-shadow:
+    0 0 0 1px var(--bg),
+    0 0 0 9999px rgb(0 0 0 / 0.5);
+  animation: fade-in 160ms var(--ease-ui);
+}
+.tour-card {
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.18);
+  animation: fade-in 160ms var(--ease-ui);
+}

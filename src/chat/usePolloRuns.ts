@@ -185,6 +185,10 @@ export function usePolloRuns(chatId: string | undefined) {
     };
   }, [chatId, processing, update]);
 
+  /** Starts on their way. Their replies carry the session cookie, so signing out waits for them. */
+  const pending = useRef(new Set<Promise<unknown>>());
+  const settled = useCallback(async () => void (await Promise.allSettled(pending.current)), []);
+
   const send = useCallback(
     async (shotId: string, shots: PolloShot[], layout: TakeLayout[], card: Pick<Shot, "responseId" | "inputRequestId"> | null) => {
       const meta = chatId ? getChat(chatId) : undefined;
@@ -193,11 +197,13 @@ export function usePolloRuns(chatId: string | undefined) {
       const body = card
         ? { chatId, token: meta.token, shots, shot: { responseId: card.responseId, inputRequestId: card.inputRequestId } }
         : { chatId, token: meta.token, shots };
-      const res = await fetch("/api/pollo/runs", {
+      const sent = fetch("/api/pollo/runs", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
+      pending.current.add(sent);
+      const res = await sent.finally(() => pending.current.delete(sent));
       const b = (await res.json().catch(() => ({}))) as {
         code?: string;
         tasks?: { index: number; taskId?: string; ticket?: string; error?: string }[];
@@ -278,5 +284,5 @@ export function usePolloRuns(chatId: string | undefined) {
   const spentUsd = useMemo(() => runs.reduce((sum, r) => sum + (r.status === "succeed" ? (r.costUsd ?? 0) : 0), 0), [runs]);
   const media = useMemo(() => [...byShot.values()].flat().filter((i) => i.kind === "image" || i.kind === "video"), [byShot]);
 
-  return { start, keep, newAspect, items, has, live, spentUsd, media };
+  return { start, keep, newAspect, items, has, live, spentUsd, media, settled };
 }

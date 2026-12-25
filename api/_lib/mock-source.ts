@@ -107,8 +107,10 @@ export function createMockSource(opts: { delayMs?: number } = {}): AgentSource {
       return { id };
     },
     run({ conversationId, text, attachments, signal, guided: isGuided }) {
-      const conv = conversations.get(conversationId);
-      if (!conv) throw new Error("not-found");
+      // The route has already checked the chat's signed token, so an unknown id is a chat an
+      // earlier instance of this server held: start it again and let the message through.
+      let conv = conversations.get(conversationId);
+      if (!conv) conversations.set(conversationId, (conv = { id: conversationId, title: "", turns: [] }));
       // Guided runs stop at a shot card, except the fixtures that test failures and questions.
       const picked = pickFixture(text);
       const fixture = FIXTURES[isGuided && picked === "image" ? "guided" : picked];

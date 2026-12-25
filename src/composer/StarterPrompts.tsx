@@ -10,7 +10,7 @@ export const STARTERS: Starter[] = [
 /** Four ways to start, on an empty chat. A tap fills the composer; it never sends. */
 export function StarterPrompts({ onPick }: { onPick: (s: Starter) => void }) {
   return (
-    <ul className="grid gap-2 sm:grid-cols-2">
+    <ul data-tour="starters" className="grid gap-2 sm:grid-cols-2">
       {STARTERS.map((s) => (
         <li key={s.text}>
           <button

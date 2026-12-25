@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { COPY, type AgentAnswer, type AgentPhase, type AttachmentRef, type StreamEvent, type ThreadItem } from "../shared/types";
 import { getChat, patchChat, upsertChat } from "./history";
+import { mergeTurns, savedTurns, saveTurns } from "./saved";
 import { readSse } from "./sse";
 import { MAX_MESSAGE, withBrand } from "./brand";
 import { summarize } from "./summary";
@@ -22,7 +23,7 @@ export const initialChat: ChatState = { turns: [], status: "idle", spentUsd: 0, 
 export type ChatAction =
   | { type: "reset" }
   | { type: "loading" }
-  | { type: "load"; turns: Turn[]; spentUsd: number }
+  | { type: "load"; turns: Turn[]; spentUsd: number; spentKnown?: boolean }
   | { type: "user"; key: string; text: string; attachments: AttachmentRef[] }
   | { type: "event"; event: StreamEvent }
   | { type: "status"; status: ChatStatus }
@@ -39,7 +40,7 @@ export function chatReducer(s: ChatState, a: ChatAction): ChatState {
     case "loading":
       return { ...initialChat, loading: true };
     case "load":
-      return { ...s, turns: a.turns, spentUsd: a.spentUsd, spentKnown: true, loading: false, notice: undefined };
+      return { ...s, turns: a.turns, spentUsd: a.spentUsd, spentKnown: a.spentKnown ?? true, loading: false, notice: undefined };
     case "spent":
       return { ...s, spentUsd: a.spentUsd, spentKnown: true };
     case "user":
@@ -71,6 +72,8 @@ export type UseChatOptions = {
   onUnauthorized?: () => void;
   onMissing?: () => void;
   backoffMs?: number[];
+  /** The server couldn't bring this chat back; the thread is this browser's copy. */
+  onSavedCopy?: () => void;
   /** Results made outside fal (Pollo): counted in the rail's summary and cost. */
   extra?: { items: ThreadItem[]; spentUsd: number };
 };
@@ -276,12 +279,27 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
     dispatch({ type: "loading" });
     (async () => {
       try {
-        const res = await fetch(`/api/chats/${chatId}?token=${encodeURIComponent(meta.token)}`, { signal });
+        const load = () => fetch(`/api/chats/${chatId}?token=${encodeURIComponent(meta.token)}`, { signal });
+        let res = await load();
+        // A server hiccup passes: only a 404 means the chat is gone.
+        for (const ms of backoff()) {
+          if (res.status < 500) break;
+          await wait(ms, signal);
+          if (signal.aborted) return;
+          res = await load();
+        }
         if (res.status === 401) return optsRef.current.onUnauthorized?.();
+        const saved = savedTurns(chatId);
+        if (!res.ok && saved.length) {
+          dispatch({ type: "load", turns: saved, spentUsd: 0, spentKnown: false });
+          // Anything still running is kept for the next visit unless the chat is gone.
+          if (res.status === 404) patchChat(chatId, { activeResponseId: undefined });
+          return optsRef.current.onSavedCopy?.();
+        }
         if (res.status === 404) return optsRef.current.onMissing?.();
         if (!res.ok) throw new Error(String(res.status));
         const data = (await res.json()) as { turns: (Omit<Turn, "key"> & { responseId: string })[]; activeResponseId?: string; spentUsd: number };
-        dispatch({ type: "load", turns: data.turns.map((t) => ({ ...t, key: t.responseId })), spentUsd: data.spentUsd });
+        dispatch({ type: "load", turns: mergeTurns(saved, data.turns.map((t) => ({ ...t, key: t.responseId }))), spentUsd: data.spentUsd });
         const rid = data.activeResponseId ?? meta.activeResponseId;
         if (rid) {
           responseId.current = rid;
@@ -297,6 +315,12 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
     return () => live.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId]);
+
+  // Leaving the screen drops the connection, also for a chat created here. fal keeps the run.
+  useEffect(() => () => live.current?.abort(), []);
+
+  /** Before signing out: a reply still on its way must not bring the session cookie back. */
+  const disconnect = useCallback(() => live.current?.abort(), []);
 
   const send = useCallback(
     async (text: string, attachments: AttachmentRef[], opts: { guided?: boolean; brand?: string } = {}) => {
@@ -403,6 +427,12 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
     return state.notice ? [...flat, state.notice] : flat;
   }, [state.turns, state.notice]);
 
+  // Keep a copy to reopen from, once a turn has settled (not on every snapshot).
+  const settled = state.status !== "running" && !state.loading;
+  useEffect(() => {
+    if (settled && chat.current && state.turns.length) saveTurns(chat.current.id, state.turns);
+  }, [settled, state.turns]);
+
   // Keep the history rail's row current: what this chat cost and what it made. Writes only on
   // change, so a stream of snapshots does not rewrite storage each time.
   const extraItems = opts.extra?.items;
@@ -432,6 +462,7 @@ export function useChat(chatId?: string, opts: UseChatOptions = {}) {
     stop,
     retry,
     startNew,
+    disconnect,
   };
 }
 

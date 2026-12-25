@@ -16,7 +16,7 @@ import * as uploads from "./_routes/uploads.js";
 import * as mockPut from "./_routes/uploads/mock-put.js";
 
 type Handler = (req: Request) => Promise<Response>;
-type Route = Partial<Record<"GET" | "POST" | "PUT", Handler>>;
+type Route = Partial<Record<"GET" | "POST" | "PUT" | "DELETE", Handler>>;
 
 // The longest run (a message, a re-attach) streams for up to five minutes.
 export const maxDuration = 300;
@@ -66,3 +66,4 @@ async function dispatch(incoming: Request): Promise<Response> {
 export const GET = dispatch;
 export const POST = dispatch;
 export const PUT = dispatch;
+export const DELETE = dispatch;

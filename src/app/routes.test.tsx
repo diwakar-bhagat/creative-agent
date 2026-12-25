@@ -19,29 +19,49 @@ function at(path: string, route: (u: string, i?: RequestInit) => Response) {
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
-test("401 redirects to /invite", async () => {
+test("401 redirects to the login page", async () => {
   at("/", () => jsonRes({ code: "no-session" }, 401));
-  expect(await screen.findByLabelText("Invite code")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "See a demo chat" })).toHaveAttribute("href", "/demo");
+  expect(await screen.findByLabelText("Login ID")).toBeInTheDocument();
+  expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
+  expect(screen.getByRole("link", { name: "See an example chat" })).toHaveAttribute("href", "/demo");
 });
 
-test("bad invite shows error under field", async () => {
-  at("/invite", (u) => (u === "/api/session" ? jsonRes({ code: "bad-invite" }, 401) : jsonRes({}, 404)));
-  const field = screen.getByLabelText("Invite code");
+test("an old invite link lands on the login page", async () => {
+  at("/invite", () => jsonRes({}, 404));
+  expect(await screen.findByLabelText("Login ID")).toBeInTheDocument();
+});
+
+test("a wrong login says so, next to the fields", async () => {
+  at("/login", (u) => (u === "/api/session" ? jsonRes({ code: "bad-login" }, 401) : jsonRes({}, 404)));
+  await userEvent.type(screen.getByLabelText("Login ID"), "reviewer");
+  const field = screen.getByLabelText("Password");
   await userEvent.type(field, "wrong{Enter}");
-  const err = await screen.findByText("That code didn't work. Check the email for the exact code.");
+  const err = await screen.findByText("That login ID and password don't match. Check both and try again.");
   expect(field).toHaveAttribute("aria-invalid", "true");
   expect(field.getAttribute("aria-describedby")).toBe(err.id);
 });
 
-test("good invite goes to a new chat", async () => {
-  at("/invite", (u, i) => {
-    if (u === "/api/session" && i?.method === "POST") return new Response(null, { status: 204 });
+test("an empty form asks for both and sends nothing", async () => {
+  at("/login", () => jsonRes({}, 404));
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Enter your login ID and password.");
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("a good login goes to a new chat", async () => {
+  let sent: unknown;
+  at("/login", (u, i) => {
+    if (u === "/api/session" && i?.method === "POST") {
+      sent = JSON.parse(String(i.body));
+      return new Response(null, { status: 204 });
+    }
     if (u === "/api/session") return jsonRes({ mode: "mock" });
     return jsonRes({}, 404);
   });
-  await userEvent.type(screen.getByLabelText("Invite code"), "tram-42{Enter}");
+  await userEvent.type(screen.getByLabelText("Login ID"), "reviewer");
+  await userEvent.type(screen.getByLabelText("Password"), "tram-42-window{Enter}");
   expect(await screen.findByPlaceholderText("Describe an image or video")).toBeInTheDocument();
+  expect(sent).toEqual({ login: "reviewer", password: "tram-42-window" });
 });
 
 test("unknown chat id redirects home with toast", async () => {
@@ -52,7 +72,7 @@ test("unknown chat id redirects home with toast", async () => {
 
 test("demo has no composer", async () => {
   at("/demo", () => jsonRes({}, 404));
-  expect(screen.getByText(/A recorded example\. Nothing here runs live\./)).toBeInTheDocument();
+  expect(screen.getByText(/An example chat\. Nothing here runs live\./)).toBeInTheDocument();
   expect(screen.queryByPlaceholderText("Describe an image or video")).toBeNull();
   expect(document.querySelectorAll('[data-kind="user"]').length).toBeGreaterThan(0);
   expect(document.querySelectorAll('[data-kind="image"], [data-kind="video"]').length).toBeGreaterThan(0);
@@ -86,12 +106,12 @@ test("demo items have unique ids and layoutIds", async () => {
   expect(new Set(layoutIds).size).toBe(layoutIds.length);
 });
 
-test("invite and demo show the same header", async () => {
-  const invite = at("/invite", () => jsonRes({}, 404));
+test("login and demo show the same header", async () => {
+  const login = at("/login", () => jsonRes({}, 404));
   expect(within(screen.getByRole("banner")).getByText("Creative agent")).toBeInTheDocument();
-  invite.unmount();
+  login.unmount();
   at("/demo", () => jsonRes({}, 404));
   const banner = screen.getByRole("banner");
   expect(within(banner).getByText("Creative agent")).toBeInTheDocument();
-  expect(within(banner).getByRole("link", { name: "I have an invite code" })).toBeInTheDocument();
+  expect(within(banner).getByRole("link", { name: "Sign in" })).toBeInTheDocument();
 });

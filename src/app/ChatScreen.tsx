@@ -11,15 +11,20 @@ import { ApprovalCard } from "../thread/ApprovalCard";
 import { QuestionCard } from "../thread/QuestionCard";
 import { ShotCard } from "../thread/ShotCard";
 import { Thread } from "../thread/Thread";
+import { setAccount } from "../chat/account";
+import { markTourSeen, tourSeen } from "../tour/seen";
+import { homeSteps } from "../tour/steps";
+import { Tour } from "../tour/Tour";
 import { Toast } from "../ui/Toast";
 import { useBuildUp } from "../ui/useBuildUp";
 import { brandLine, useBrand } from "../chat/brand";
 import { useShown } from "../ui/useShown";
 
+export const SAVED_COPY = "Opened the copy saved in this browser.";
 export const MISSING_CHAT = "That chat isn't in this browser.";
 
 /** Rail + thread + composer for one chat (or a new one at /). */
-export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
+export function ChatScreen({ mode, login }: { mode?: "live" | "mock"; login?: string }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -32,8 +37,9 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
   const brand = useBrand();
   const chat = useChat(id, {
     onCreated: (newId) => navigate(`/c/${newId}`, { replace: !id }),
-    onUnauthorized: () => navigate("/invite", { replace: true }),
+    onUnauthorized: () => navigate("/login", { replace: true }),
     onMissing: () => navigate("/", { replace: true, state: { toast: MISSING_CHAT } }),
+    onSavedCopy: () => setToast(SAVED_COPY),
     extra: { items: pollo.media, spentUsd: pollo.spentUsd },
   });
   const items = useMemo(() => withPollo(chat.items, pollo.items), [chat.items, pollo.items]);
@@ -52,7 +58,38 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
   const empty = chat.items.length === 0 && !chat.loading;
   const ranHere = useRanHere(id, chat.status === "running") || pollo.live;
   useBuildUp(composerBox, empty, { variant: "generation", onceKey: "built-up" });
-  const rail = (onNavigate?: () => void) => <HistoryRail activeId={id} mode={mode} onNavigate={onNavigate} />;
+
+  // Opens by itself once per login, on the empty screen it explains.
+  const [tour, setTour] = useState(() => !id && !!login && !tourSeen(login));
+  const closeTour = () => {
+    if (login) markTourSeen(login);
+    setTour(false);
+  };
+  async function signOut() {
+    try {
+      chat.disconnect();
+      await pollo.settled();
+      const r = await fetch("/api/session", { method: "DELETE" });
+      if (!r.ok) throw new Error(String(r.status));
+      setAccount(null);
+      navigate("/login", { replace: true });
+    } catch {
+      setToast("Unable to sign out. Check your connection and try again.");
+    }
+  }
+  const rail = (onNavigate?: () => void) => (
+    <HistoryRail
+      activeId={id}
+      mode={mode}
+      onNavigate={onNavigate}
+      login={login}
+      onTour={() => {
+        if (id) navigate("/");
+        setTour(true);
+      }}
+      onSignOut={login ? () => void signOut() : undefined}
+    />
+  );
 
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -62,7 +99,7 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
         <header className="flex items-center justify-between gap-2 border-b border-rule px-2 md:hidden">
           <Dialog.Root open={drawer} onOpenChange={setDrawer}>
             <Dialog.Trigger asChild>
-              <button type="button" className="press inline-flex min-h-11 items-center gap-2 rounded-[8px] px-3 text-[14px]">
+              <button type="button" data-tour="menu" className="press inline-flex min-h-11 items-center gap-2 rounded-[8px] px-3 text-[14px]">
                 <svg aria-hidden width="14" height="14" viewBox="0 0 14 14">
                   <path d="M1.5 3.5h11M1.5 7h11M1.5 10.5h11" stroke="currentColor" strokeWidth="1.4" />
                 </svg>
@@ -83,6 +120,19 @@ export function ChatScreen({ mode }: { mode?: "live" | "mock" }) {
         </header>
 
         <Toast text={toast} />
+        {tour && empty && (
+          <Tour
+            steps={homeSteps(mode)}
+            onClose={closeTour}
+            finish={{
+              label: "See an example chat",
+              onClick: () => {
+                closeTour();
+                navigate("/demo?tour=1");
+              },
+            }}
+          />
+        )}
 
         {/* New chat: a centred hero, heading above the box and starters below it. The composer
             keeps the same place among main's children in both layouts, so it never remounts. */}

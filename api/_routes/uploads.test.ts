@@ -1,16 +1,17 @@
 // @vitest-environment node
 import { beforeEach, expect, test } from "vitest";
-import { chatToken, sessionCookie } from "../_lib/auth.js";
+import { chatToken, hashPassword, sessionCookie, startSession } from "../_lib/auth.js";
 import { POST } from "./uploads.js";
 import { GET as getPut, PUT } from "./uploads/mock-put.js";
 
 process.env.SESSION_SECRET = "test-secret-0123456789abcdef0123456789abcdef";
+process.env.LOGINS = `reviewer:${await hashPassword("tram-42-window")}`;
 beforeEach(() => {
   process.env.FAL_MODE = "mock";
   delete process.env.VERCEL_ENV;
 });
 
-const cookie = sessionCookie({ ownerId: "o1", day: "2026-12-15", runs: 0 }).split(";")[0];
+const cookie = sessionCookie({ ...startSession("reviewer"), ownerId: "o1" }).split(";")[0];
 const req = (b: object) =>
   new Request("http://x/api/uploads", { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(b) });
 const base = { chat: "conv_1", token: chatToken("o1", "conv_1") };

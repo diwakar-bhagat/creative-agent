@@ -12,6 +12,7 @@
     "build": "tsc -b && vite build && node scripts/check-server.mjs",
     "preview": "vite preview",
     "test": "vitest run",
+    "add-login": "node --import tsx scripts/add-login.ts",
     "check-key": "node --env-file=.env.local scripts/check-key.ts"
   },
   "dependencies": {

@@ -1,12 +1,22 @@
 /**
- * Invite session, chat ownership and the daily run limit.
- * Everything lives in one signed cookie: good enough against a curious reviewer,
- * not against someone who clears cookies. The real ceiling is the fal cost cap.
+ * Logins, chat ownership and the daily run limit.
+ * Logins come from LOGINS (salted scrypt hashes, never passwords). The session is one signed
+ * cookie, so the run count resets for someone who clears cookies: the real ceiling on spending
+ * is the cost cap on every run.
  */
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+
+/** Off the main thread, so a sign-in never pauses the live streams this server is sending. */
+const derive = promisify(scrypt) as (password: string, salt: string, length: number) => Promise<Buffer>;
 
 export type Session = {
+  login: string;
   ownerId: string;
+  /** When they signed in (ms). The server ends the session 30 days later, whatever the browser does. */
+  since: number;
+  /** Tied to the password: changing it ends every session that used the old one. */
+  proof: string;
   day: string;
   runs: number;
   activeResponseId?: string;
@@ -14,6 +24,8 @@ export type Session = {
   guidedResponseId?: string;
   /** Shot cards this session has run on Pollo ("responseId:inputRequestId"), newest last. */
   polloShots?: string[];
+  /** Signed out: opens nothing, but keeps the day's run count for when they sign back in. */
+  signedOut?: true;
 };
 
 export const COOKIE = "ca_session";
@@ -41,14 +53,35 @@ export function signSession(s: Session): string {
   return `${body}.${mac(`session:${body}`)}`;
 }
 
+function proofFor(login: string): string | null {
+  const known = logins().get(login);
+  return known ? mac(`login:${login}:${known.hash}`) : null;
+}
+
+/** A session for a login whose password was just checked. The same person's run count carries over. */
+export function startSession(login: string, before: Session | null = null): Session {
+  const { signedOut: _, ...kept }: Session =
+    before?.login === login ? before : { login, ownerId: ownerIdFor(login), day: today(), runs: 0, since: 0, proof: "" };
+  return { ...kept, since: Date.now(), proof: proofFor(login) ?? "" };
+}
+
+/** The cookie's session if it is still good: signed in, with a login that still exists. */
 export function readSession(req: Request): Session | null {
+  const s = readCookieSession(req);
+  if (!s || s.signedOut || !(Date.now() - s.since < MAX_AGE * 1000)) return null;
+  const proof = proofFor(s.login);
+  return proof && typeof s.proof === "string" && safeEqual(s.proof, proof) ? s : null;
+}
+
+/** The signed cookie as it is, signed out or not. Only signing in and out may use this. */
+export function readCookieSession(req: Request): Session | null {
   const raw = readCookie(req.headers.get("cookie"), COOKIE);
   if (!raw) return null;
   const [body, sig] = raw.split(".");
   if (!body || !sig || !safeEqual(sig, mac(`session:${body}`))) return null;
   try {
     const s = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as Session;
-    return typeof s.ownerId === "string" && typeof s.runs === "number" ? s : null;
+    return typeof s.login === "string" && typeof s.ownerId === "string" && typeof s.runs === "number" ? s : null;
   } catch {
     return null;
   }
@@ -91,14 +124,33 @@ export function takeRun(
   return { ok: true, next: { ...s, day, runs: runs + 1 } };
 }
 
-export function checkInvite(code: string): boolean {
-  const wanted = code.trim().toLowerCase();
-  if (!wanted) return false;
-  const codes = (process.env.INVITE_CODES ?? "")
-    .split(",")
-    .map((c) => c.trim().toLowerCase())
-    .filter(Boolean);
-  return codes.some((c) => safeEqual(c, wanted));
+/** "salt:hash", both base64url. This is what LOGINS stores after "id:". */
+export async function hashPassword(password: string, salt = randomBytes(16).toString("base64url")): Promise<string> {
+  return `${salt}:${(await derive(password, salt, 32)).toString("base64url")}`;
+}
+
+/** LOGINS is "id:salt:hash" entries separated by commas. Broken entries are ignored. */
+function logins(): Map<string, { salt: string; hash: string }> {
+  const out = new Map<string, { salt: string; hash: string }>();
+  for (const entry of (process.env.LOGINS ?? "").split(",")) {
+    const [id, salt, hash] = entry.trim().split(":");
+    if (id && salt && hash) out.set(id.toLowerCase(), { salt, hash });
+  }
+  return out;
+}
+
+/** The login's name if the password is right, else null. */
+export async function checkLogin(login: string, password: string): Promise<string | null> {
+  const id = login.trim().toLowerCase();
+  const known = logins().get(id);
+  // Hash even when the login is unknown, so the time taken doesn't say which logins exist.
+  const [, got] = (await hashPassword(password, known?.salt ?? "no-such-login")).split(":");
+  return known && safeEqual(got, known.hash) ? id : null;
+}
+
+/** The same login always owns the same chats, on any browser and after signing out. */
+export function ownerIdFor(login: string): string {
+  return mac(`owner:${login}`);
 }
 
 export function requireSession(req: Request): Session | Response {

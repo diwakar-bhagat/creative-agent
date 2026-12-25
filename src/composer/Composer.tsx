@@ -170,7 +170,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
 
   return (
     <BorderBeam active={running || glow} colorVariant="colorful" theme="auto" strength={running ? 1 : 0.7} className="rounded-[20px]">
-    <form
+    <form data-tour="composer"
       onSubmit={(e) => {
         e.preventDefault();
         send();
@@ -243,6 +243,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
           type="button"
           onClick={() => picker.current?.click()}
           aria-label="Attach"
+          data-tour="attach"
           className="press inline-flex size-11 items-center justify-center rounded-full border border-rule text-muted hover:bg-surface hover:text-fg sm:size-9"
         >
           <svg aria-hidden width="14" height="14" viewBox="0 0 14 14">
@@ -250,7 +251,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
           </svg>
         </button>
         <div className="flex items-center gap-2">
-        <Segmented label="Run mode" options={MODES} value={mode} onChange={setMode} />
+        <span data-tour="mode" className="inline-flex">
+          <Segmented label="Run mode" options={MODES} value={mode} onChange={setMode} />
+        </span>
         <button
           type={running ? "button" : "submit"}
           onClick={running ? onStop : undefined}

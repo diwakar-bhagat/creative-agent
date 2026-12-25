@@ -173,7 +173,7 @@ export type StreamEvent =
 export const COPY = {
   placeholder: "Describe an image or video",
   costCap: "That would cost over $0.25, the demo limit. Asking for a cheaper version.",
-  outOfCredit: "fal is out of credit for this demo. Try the demo chat, or ask Diwakar for a fresh code.",
+  outOfCredit: "fal is out of credit for this demo. Try the demo chat, or ask Diwakar to top it up.",
   expired: "This file has expired. Ask for it again.",
   failed: "This didn't finish. Try again, or describe it a different way.",
   cancelled: "Stopped. Nothing more will run for this message.",

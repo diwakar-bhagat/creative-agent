@@ -2,34 +2,64 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { DemoChat } from "../demo/DemoChat";
 import { ChatScreen } from "./ChatScreen";
-import { InviteGate } from "./InviteGate";
+import { setAccount } from "../chat/account";
+import { Button } from "../ui/Button";
+import { Login } from "./Login";
 
-/** Checks the invite session once; without one, the invite gate. */
+type Who = { is: "checking" } | { is: "out" } | { is: "unknown" } | { is: "in"; mode?: "live" | "mock"; login?: string };
+
+/** Asks the server who is signed in. No chat is shown until it has answered. */
 function Guarded() {
-  const [state, setState] = useState<{ ok: boolean | null; mode?: "live" | "mock" }>({ ok: null });
+  const [who, setWho] = useState<Who>({ is: "checking" });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
+    setAccount(null);
     fetch("/api/session")
       .then(async (r) => {
         if (!live) return;
-        if (r.status === 401) return setState({ ok: false });
-        const b = (await r.json().catch(() => ({}))) as { mode?: "live" | "mock" };
-        setState({ ok: true, mode: b.mode });
+        if (r.status === 401) return setWho({ is: "out" });
+        if (!r.ok) throw new Error(String(r.status));
+        const b = (await r.json()) as { mode?: "live" | "mock"; login?: string };
+        if (!live) return;
+        // Before anything reads saved data: each login has its own.
+        setAccount(b.login ?? null);
+        setWho({ is: "in", mode: b.mode, login: b.login });
       })
-      .catch(() => live && setState({ ok: true }));
+      .catch(() => live && setWho({ is: "unknown" }));
     return () => {
       live = false;
     };
-  }, []);
-  if (state.ok === false) return <Navigate to="/invite" replace />;
-  if (state.ok === null) return <div className="h-dvh" aria-busy="true" />;
-  return <ChatScreen mode={state.mode} />;
+  }, [attempt]);
+  if (who.is === "out") return <Navigate to="/login" replace />;
+  if (who.is === "checking") return <div className="h-dvh" aria-busy="true" />;
+  if (who.is === "unknown") {
+    return (
+      <main className="flex h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
+        <p role="alert" className="max-w-[36ch] text-[16px] leading-6">
+          Unable to reach the server. Check your connection and try again.
+        </p>
+        <Button
+          tone="primary"
+          onClick={() => {
+            setWho({ is: "checking" });
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Try again
+        </Button>
+      </main>
+    );
+  }
+  return <ChatScreen mode={who.mode} login={who.login} />;
 }
 
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/invite" element={<InviteGate />} />
+      <Route path="/login" element={<Login />} />
+      {/* Links from before logins existed. */}
+      <Route path="/invite" element={<Navigate to="/login" replace />} />
       <Route path="/demo" element={<DemoChat />} />
       <Route path="/c/:id" element={<Guarded />} />
       <Route path="/" element={<Guarded />} />

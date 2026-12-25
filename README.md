@@ -1,154 +1,134 @@
 # Creative agent
 
-A chat web app where you describe an image or a short video and an agent on the
-[fal Agent SDK](https://fal.ai/agent) makes it. You see what the agent is doing while it
-works: its plan, each running task with progress, and any question it needs answered.
-Then the result arrives in the thread.
+Say what you want in plain words. An agent plans it, shows you the price, and makes the image or
+short video in the chat. Built on the [fal Agent SDK](https://fal.ai/agent) for the GoStudio
+Product Engineering Intern assignment.
 
-In Guided mode the agent plans first and stops. A shot card shows each step and the price,
-and you choose where it runs: on fal, or on [Pollo](https://pollo.ai) as a second engine.
+**Live: https://creative-agent-brown.vercel.app** · [Example chat, no login](https://creative-agent-brown.vercel.app/demo?tour=1) · [Why I built it this way](docs/WRITEUP.md)
 
-Built for the GoStudio Product Engineering Intern assignment. The one-page write-up is
-in [docs/WRITEUP.md](docs/WRITEUP.md).
+## Read this first: what is real
 
-## Live
+| Part | Status |
+| --- | --- |
+| The app: login, chat, live progress, attachments, saved chats, tour | Real and running at the link above |
+| The code that calls the fal Agent SDK | Written against the SDK's types and tested with a stand-in client. **It has not completed a real run yet** |
+| Images and videos on the live site | **Placeholders.** The site is in mock mode: it replays scripted agent runs and charges nothing |
+| Why | The fal key returns 403, "This API key requires the AGENT preset permissions", and the account needs credit |
+| What switches it on | A key with the AGENT preset, credit, and `FAL_MODE=live`. No code change is planned, but a first real run may show something to fix |
 
-**https://creative-agent-brown.vercel.app**
+The app says "Mock mode" in its sidebar and in the tour, so nobody mistakes a placeholder for a result.
 
-- `/demo` shows a recorded chat and needs no code.
-- Everything else needs an invite code. It comes in the submission email.
-- The live site runs in **mock mode** for now: it replays recorded runs and spends nothing.
-  The rail says so. Live generation needs a fal key with the AGENT preset and fal credit
-  (see Known gaps).
+## Try it in three minutes
 
-Every push to `main` deploys to Vercel.
+1. Open the live link and sign in with the login ID and password from my email.
+2. Take the tour. It opens once for a new login and points at each part of the screen. "Take the tour" in the sidebar opens it again.
+3. Send a message in **Guided**. The agent plans, shows the price and stops. Press **Run on fal**.
+4. Reload the page, then open the chat from the sidebar. It is still there.
+5. Put `drop` in a message to cut the connection mid-run, or `fail` to see a failed task. More words are [below](#mock-mode).
 
-## What ships
+## What was asked, and where it is
 
-1. A prompt starts an agent thread that updates live, with activity, plan, progress cards, and image and video results.
-2. **Auto or Guided**, switched in the composer and remembered:
-   - **Auto:** the agent plans and makes it in one go.
-   - **Guided:** the agent plans and stops at a **shot card** that shows each step, its prompt and fal's price. From there:
-     - **Run on fal:** approves the plan, and fal makes it.
-     - **Run on Pollo:** you can edit each prompt and pick the model and aspect per step, and the price updates as you change them.
-     - **Cancel:** turns the plan down.
-3. **Pollo results** appear right under their card, labelled with the model, and count in the chat's spend.
-   - **Takes:** an image step on Pollo can run 1 to 3 takes of the same prompt (4 shots a card at most).
-     They show side by side; **Keep** one and the others dim, and the rail counts only the kept one.
-   - **New aspect:** remake a Pollo image at 1:1, 3:4, 9:16 or 16:9, under the same card. It is a new run.
-4. **Brand kit** (from the rail): a name, up to 5 rules and words to avoid, kept in this browser. Its
-   line is added to Guided messages and Pollo prompts, never in Auto mode; a card can turn it off.
-5. Questions and approvals appear as tap cards.
-6. Attach images and videos (files or pasted URLs), and "Use in next message" to refine a result.
-7. Conversation history for this browser: list, reopen, new. Each row shows what the chat made and what it cost.
-8. Survives refresh and dropped connections (re-attaches by response id, and Pollo tasks resume polling), plus Stop.
-9. Invite gate, a read-only demo chat, and starter prompts for the first visit.
-10. Graceful failure: a failed task, out of credit, network lost and upload too large each get their own notice.
+| Asked for | What the app does | Code to open |
+| --- | --- | --- |
+| Chat on the fal Agent SDK | Sends a message, streams the agent's state, answers its questions, cancels | [`live-source.ts`](api/_lib/live-source.ts) |
+| Goal in, image or video out | Plan, progress card, then the result in the same place | [`snapshot.ts`](src/shared/snapshot.ts) |
+| Attachments | Files, drag and drop, or a pasted link. Files go straight to fal storage (local only in mock mode) | [`upload.ts`](src/chat/upload.ts), [`uploads.ts`](api/_routes/uploads.ts) |
+| Saved chats you can reopen | A list per login, and a saved copy that opens even if the server has lost the chat | [`history.ts`](src/chat/history.ts), [`saved.ts`](src/chat/saved.ts) |
+| Login ID and password | Salted scrypt hashes, a signed HttpOnly cookie, sign out, a limit on wrong tries | [`auth.ts`](api/_lib/auth.ts), [`session.ts`](api/_routes/session.ts) |
 
-## Next, in priority order
+Beyond the brief: Auto or Guided, [Pollo](https://pollo.ai) as a second engine, up to three takes
+side by side, a brand kit, a cost cap, and the guided tour ([`src/tour`](src/tour)).
 
-1. Saved Skills (recipes), upscale and extend video, once a live run shows what fal's agent does on its own (Phase 2c).
-2. Login: history that follows the person across devices, plus a per-user spend cap.
-3. A gallery of every generation in a chat, to compare takes.
-4. Audio and 3D outputs, which fal already supports but which need their own players.
-5. Share a chat by link.
+## How it works
 
-## Run it locally
+```mermaid
+flowchart LR
+  B["Browser<br/>React app"] -- "message + signed chat token" --> F["One Vercel function<br/>api/router.ts"]
+  F -- "server-sent events:<br/>the whole state each time" --> B
+  F -- "FAL_KEY stays here" --> A["fal Agent API"]
+  F -- "POLLO_API_KEY stays here" --> P["Pollo API"]
+  B -- "file bytes, signed upload URL" --> S["fal storage"]
+```
 
-You need **Node 22.22 or newer**. The fal client needs it.
+Follow one message through the code:
+
+1. [`Composer.tsx`](src/composer/Composer.tsx) hands the text and attachments to [`useChat.ts`](src/chat/useChat.ts).
+2. `useChat` posts it. The server checks the cookie and the chat token, counts the run, and starts the agent ([`api/_routes/chats`](api/_routes/chats)).
+3. [`pipe.ts`](api/_lib/pipe.ts) forwards each update as a server-sent event.
+4. [`snapshot.ts`](src/shared/snapshot.ts) turns fal's response into the list of things on screen. It is one pure function.
+5. If the connection drops, the browser re-attaches with the response ID. It never sends the message again, so nothing is paid for twice.
+
+## Decisions, from first principles
+
+| What has to be true | So | The cost |
+| --- | --- | --- |
+| Anything the browser holds, a visitor can read | Keys live only in the server function | Every call goes through my server |
+| A video takes minutes and connections drop | The run belongs to fal, and the browser holds only its ID | Needs re-attach code, tested with `drop` |
+| Updates can arrive late or twice | Each update replaces the state; nothing is appended | Sends more bytes than a diff would |
+| A public link can spend real money | $0.25 cap a run, 5 runs a day, and a price before you approve | Some requests are refused |
+| Real AI runs are slow, paid and vary | Mock and live share one interface | Mock proves my code, not fal's behaviour |
+| A leaked database of passwords hurts people | Only salted hashes, held in an environment variable | Adding a login needs a redeploy |
+| Two days, one builder | No database | History stays in one browser |
+
+## Known limits
+
+- **No real generation yet.** See the table at the top. The shapes of a live guided run (price, model per step, a rejected plan) are unverified, and so are uploads to fal storage from the browser.
+- **History stays in one browser.** Sign in on another device and the list is empty. Up to 30 chats keep a saved copy. Links to fal's media can expire, and the card then says so.
+- **Limits are light.** The run count lives in the signed cookie, so replaying an old cookie resets it. Wrong password tries are counted in the server's memory, so a fresh server starts from zero. The cost cap is the real ceiling.
+- **Signing out ends the session in that browser only.** A copy of the cookie taken earlier works until 30 days after sign-in, or until the password changes or the login is removed.
+- **Anyone using the same browser profile can read its saved chats** with developer tools, even after you sign out.
+- **Mock chats live in one server's memory.** When Vercel starts a new one, the app opens the saved copy and carries on from there.
+
+## Next
+
+1. A real run on fal, then fix what it shows.
+2. Chats stored on the server, so history follows the login, with the run limit beside it.
+3. Checks on every pull request (GitHub Actions). Today the build runs the type check and a server check, and I run the tests by hand.
+4. Saved recipes, upscale and extend, audio and 3D.
+
+## Run it yourself
+
+Node 22.22.2 or newer in the 22 line, or 24.15 or newer.
 
 ```bash
 npm i
-cp .env.example .env.local   # then fill in the values below
-npm run dev                  # http://localhost:5173, with the API served by Vite
-npm test                     # 204 tests: snapshot mapper, API routes, Pollo, hooks and components
-npm run build                # type check, client build, and a check that the server loads as Vercel runs it
-npm run check-key            # free check that FAL_KEY can reach the Agent API (spends nothing)
+cp .env.example .env.local        # set SESSION_SECRET, and FAL_MODE=mock to start free
+npm run add-login -- reviewer     # makes a login and shows its password once
+npm run dev                       # http://localhost:5173
 ```
 
-`npm run dev` sends every `/api/*` request through the same router production uses
-(`dev/api-plugin.ts` loads `api/router.ts`), so no Vercel login is needed locally.
+```bash
+npm test             # 235 tests
+npm run build        # type check, client build, and a check that the server loads the way Vercel runs it
+npm run check-key    # free: can FAL_KEY reach the Agent API?
+```
 
-### Environment variables
-
-| Name | What it is |
+| Variable | What it is |
 | --- | --- |
-| `FAL_KEY` | fal API key with the **AGENT** preset. Read only on the server. |
-| `FAL_MODE` | `live` (default) or `mock`. |
-| `POLLO_API_KEY` | Pollo API key, for running shot cards on Pollo. Read only on the server; mocked when `FAL_MODE=mock`. |
-| `INVITE_CODES` | Comma-separated codes that open the app. Use long random ones (`openssl rand -hex 8`): nothing limits how often a code can be guessed. |
-| `SESSION_SECRET` | At least 32 random characters, used to sign the session cookie. `openssl rand -hex 32` makes one. Changing it signs everyone out. |
+| `FAL_KEY` | fal key with the **AGENT** preset. Server only |
+| `FAL_MODE` | `live` (default) or `mock` |
+| `POLLO_API_KEY` | Pollo key. Server only, unused in mock mode |
+| `LOGINS` | `id:salt:hash` entries, separated by commas. `npm run add-login` writes them. Never a password |
+| `SESSION_SECRET` | 32 or more random characters: `openssl rand -hex 32`. Changing it signs everyone out and closes their old chats |
 
-On Vercel, set these under Project → Settings → Environment Variables, then redeploy.
+On Vercel, set these under Settings, Environment Variables, then redeploy. Every push to `main` deploys.
 
 ### Mock mode
 
-Set `FAL_MODE=mock` to work without fal or Pollo credit. The server replays recorded runs from
-`fixtures/runs/*.json` through the same interface as the live source, at a realistic pace. A
-few words in the prompt pick the run:
+A word in the message picks the scripted run:
 
-| Prompt contains | You get |
+| Word | What happens |
 | --- | --- |
-| `video`, `animate` | a plan, a progress card, then a video |
-| `which`, `style` | a question card first |
-| `expensive` | a run over the cost cap, auto-rejected with a notice |
-| `fail` | a task that fails |
-| `credit` | the out-of-credit notice |
-| `drop` | a stream that cuts out mid-run, to test re-attach |
-| anything else | an image (in Guided mode, a shot card with two images) |
+| `video`, `animate` | A plan, progress, then a video |
+| `which`, `style` | The agent asks a question first |
+| `expensive` | Over the cost cap, so it is refused |
+| `fail` | A task fails |
+| `credit` | Out of credit |
+| `drop` | The connection cuts out, then re-attaches |
+| anything else | An image. In Guided, a plan to approve first |
 
-The rail says "Mock mode: replays recorded runs" so nobody mistakes it for the real thing.
-The media are placeholders.
+## How I built it
 
-On Vercel, mock runs live in the memory of the one warm server function. That is enough for a
-demo, but when Vercel starts a fresh instance (after an idle spell), earlier mock chats are gone
-and the app says "That chat isn't in this browser". Mock uploads only work locally.
-
-## Limits
-
-- **Cost cap: $0.25 a run.**
-  - **On fal:** in Auto mode, if the agent asks to approve a run that costs more, the server
-    rejects it and the thread says so. In Guided mode, the server approves a priced plan only
-    when fal's estimate is known and within the cap.
-  - **On Pollo:** the server prices the card from its own model table and refuses anything over
-    $0.25 before calling Pollo. An image plus a video ($0.29) is over.
-- **Per browser:** one running response at a time, and 5 runs a day. The count lives in a signed,
-  HttpOnly session cookie, and entering the invite code again keeps it.
-- **Pollo:** 1 to 4 shots a card, known models and aspects only, prompts up to 4,000 characters.
-  Task status is readable only with a ticket signed for the session that started it.
-- **Uploads:** images up to 20 MB, videos up to 100 MB. Files go straight from the browser to
-  fal storage with a signed upload URL, never through a function.
-- **Messages:** 4,000 characters and 4 attachments.
-
-## How it fits together
-
-- `src/`: the React app (Vite, Tailwind v4, framer-motion, React Router, Radix Dialog).
-- `api/router.ts`: the one Vercel function. A rewrite in `vercel.json` sends every `/api/*`
-  request to it, and it hands each one to its route in `api/_routes/` (Vercel's Hobby plan
-  allows 12 functions a deploy). Vercel runs these files as unbundled ES modules, so relative
-  imports carry `.js`; `scripts/check-server.mjs` (part of `npm run build`) catches a broken import.
-- `api/_lib/`: the fal agent source (live and mock), the Pollo client (live and mock), sessions,
-  and the pipe that streams response snapshots to the browser as server-sent events. Only this
-  code holds `FAL_KEY` and `POLLO_API_KEY`.
-- `src/shared/snapshot.ts`: one pure function that turns a fal response snapshot into the
-  thread's items, including the shot card. Snapshots replace state; they are never appended.
-- `src/chat/usePolloRuns.ts`: starts Pollo tasks, keeps them in `localStorage`, polls them, and
-  puts their results under their shot card.
-- A chat is a fal conversation. Its id and a signed chat token live in `localStorage`; the
-  server checks the token on every call, so one browser can't read another's chats.
-
-## Known gaps
-
-- **No live run yet.** The current fal key lacks the AGENT preset (`npm run check-key` returns
-  403 "This API key requires the AGENT preset permissions"), and Pollo shows no API credit.
-  Everything was built and tested against mock mode and the SDKs' types. The live guided shapes
-  (fal's price estimate, the model per step, how a rejected plan reads) are unverified.
-- **History is per browser.** It lives in `localStorage`. Another device or a cleared browser starts
-  empty. Login fixes it.
-- **The rate guard is cookie-based.** Replaying an old session cookie resets the day's count.
-  Paired with the $0.25 cap and private invite codes, the worst case stays small.
-- **A card runs on Pollo once per session.** The session cookie remembers the last 10 cards it
-  ran, and a guided card's Pollo run uses the run its message already took. Two tabs that each
-  hold an older copy of the cookie could still both run the same card.
-- **Live uploads are untested.** If fal's storage refuses the browser's origin (CORS), uploads
-  will fail until a small proxy route is added.
+I used Claude Code (AI) heavily, for code, tests and docs. The product choices, the limits above and
+what to leave out are mine to explain. The plans and design notes it worked from are in
+[`docs/superpowers`](docs/superpowers), unedited, so you can see how it went.

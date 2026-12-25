@@ -1,9 +1,10 @@
 /**
- * The brand kit: a name, a few rules and words to avoid, kept in this browser until login exists.
+ * The brand kit: a name, a few rules and words to avoid, kept in this browser for each login.
  * It is added as one line to Guided messages and Pollo prompts, never in Auto mode.
  */
 
 import { useEffect, useState } from "react";
+import { accountKey } from "./account";
 
 export type BrandKit = { name: string; rules: string[]; avoid: string[] };
 
@@ -16,7 +17,7 @@ const clean = (xs: unknown): string[] =>
 
 export function readBrand(): BrandKit | null {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(accountKey(KEY));
     if (!raw) return null;
     const k = JSON.parse(raw) as Partial<BrandKit>;
     if (typeof k.name !== "string" || !Array.isArray(k.rules) || !Array.isArray(k.avoid)) return null;
@@ -27,8 +28,8 @@ export function readBrand(): BrandKit | null {
 }
 
 export function saveBrand(k: BrandKit | null): void {
-  if (!k) localStorage.removeItem(KEY);
-  else localStorage.setItem(KEY, JSON.stringify(k));
+  if (!k) localStorage.removeItem(accountKey(KEY));
+  else localStorage.setItem(accountKey(KEY), JSON.stringify(k));
   window.dispatchEvent(new Event(BRAND_EVENT));
 }
 

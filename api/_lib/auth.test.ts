@@ -2,22 +2,29 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import {
   chatToken,
-  checkInvite,
+  checkLogin,
+  hashPassword,
+  ownerIdFor,
   readSession,
   requireSession,
   sessionCookie,
   signSession,
+  startSession,
   takeRun,
   verifyChatToken,
   type Session,
 } from "./auth.js";
 
+const LOGINS = `reviewer:${await hashPassword("tram-42-window")},diwakar:${await hashPassword("coffee-7-linen")}`;
+
 beforeEach(() => {
   process.env.SESSION_SECRET = "test-secret-0123456789abcdef0123456789abcdef";
-  process.env.INVITE_CODES = "Tram-42, coffee-7";
+  process.env.LOGINS = LOGINS;
 });
 
-const s: Session = { ownerId: "owner_a", day: "2026-12-15", runs: 2 };
+process.env.SESSION_SECRET = "test-secret-0123456789abcdef0123456789abcdef";
+process.env.LOGINS = LOGINS;
+const s: Session = { ...startSession("reviewer"), ownerId: "owner_a", day: "2026-12-15", runs: 2 };
 const req = (cookie?: string) => new Request("http://x/api", { headers: cookie ? { cookie } : {} });
 
 describe("session", () => {
@@ -59,7 +66,7 @@ describe("chat tokens", () => {
 
 describe("takeRun", () => {
   test("takeRun allows 5 then daily-limit", () => {
-    let cur: Session = { ownerId: "o", day: "2026-12-15", runs: 0 };
+    let cur: Session = { ...s, runs: 0 };
     for (let i = 0; i < 5; i++) {
       const r = takeRun(cur, "2026-12-15");
       if (!r.ok) throw new Error(`run ${i + 1} refused`);
@@ -70,19 +77,53 @@ describe("takeRun", () => {
   });
 
   test("takeRun resets on a new day", () => {
-    const r = takeRun({ ownerId: "o", day: "2026-12-14", runs: 5 }, "2026-12-15");
-    expect(r).toEqual({ ok: true, next: { ownerId: "o", day: "2026-12-15", runs: 1 } });
+    const r = takeRun({ ...s, day: "2026-12-14", runs: 5 }, "2026-12-15");
+    expect(r).toEqual({ ok: true, next: { ...s, day: "2026-12-15", runs: 1 } });
   });
 });
 
-describe("checkInvite", () => {
-  test("checkInvite ignores case and spaces, rejects empty INVITE_CODES", () => {
-    expect(checkInvite("  tram-42 ")).toBe(true);
-    expect(checkInvite("COFFEE-7")).toBe(true);
-    expect(checkInvite("tram")).toBe(false);
-    expect(checkInvite("")).toBe(false);
-    process.env.INVITE_CODES = "";
-    expect(checkInvite("")).toBe(false);
-    expect(checkInvite("tram-42")).toBe(false);
+describe("logins", () => {
+  test("the right password gives the login, a wrong one or an unknown login gives null", async () => {
+    expect(await checkLogin("reviewer", "tram-42-window")).toBe("reviewer");
+    expect(await checkLogin(" Reviewer ", "tram-42-window")).toBe("reviewer");
+    expect(await checkLogin("reviewer", "Tram-42-window")).toBeNull();
+    expect(await checkLogin("reviewer", "coffee-7-linen")).toBeNull();
+    expect(await checkLogin("nobody", "tram-42-window")).toBeNull();
+    expect(await checkLogin("", "")).toBeNull();
+  });
+
+  test("no logins or a broken line lets nobody in", async () => {
+    process.env.LOGINS = "";
+    expect(await checkLogin("reviewer", "tram-42-window")).toBeNull();
+    process.env.LOGINS = "reviewer, reviewer:, reviewer:abc, :x:y";
+    expect(await checkLogin("reviewer", "")).toBeNull();
+    expect(await checkLogin("reviewer", "abc")).toBeNull();
+  });
+
+  test("a hash never holds the password and is salted", async () => {
+    const a = await hashPassword("tram-42-window");
+    expect(a).not.toContain("tram");
+    expect(a).not.toBe(await hashPassword("tram-42-window"));
+  });
+
+  test("a login always owns the same chats", () => {
+    expect(ownerIdFor("reviewer")).toBe(ownerIdFor("reviewer"));
+    expect(ownerIdFor("reviewer")).not.toBe(ownerIdFor("diwakar"));
+  });
+
+  test("removing a login, signing out or an old invite cookie ends the session", () => {
+    const cookie = (x: unknown) => sessionCookie(x as Session).split(";")[0];
+    expect(readSession(req(cookie(s)))).toEqual(s);
+    expect(readSession(req(cookie({ ...s, signedOut: true })))).toBeNull();
+    expect(readSession(req(cookie({ ownerId: "o", day: "2026-12-15", runs: 0 })))).toBeNull();
+    process.env.LOGINS = LOGINS.split(",")[1];
+    expect(readSession(req(cookie(s)))).toBeNull();
+  });
+
+  test("a new password or 30 days ends a copied cookie too", async () => {
+    const cookie = (x: Session) => sessionCookie(x).split(";")[0];
+    expect(readSession(req(cookie({ ...s, since: Date.now() - 31 * 24 * 60 * 60 * 1000 })))).toBeNull();
+    process.env.LOGINS = `reviewer:${await hashPassword("a-new-password-9")}`;
+    expect(readSession(req(cookie(s)))).toBeNull();
   });
 });

@@ -24,16 +24,19 @@ A person asking an agent for an image or a video hits four problems, in this ord
 - **"Use in next message".** Most creative work is refining: make this warmer, now animate it. One
   tap puts the result into the next message.
 - **Re-attach and Stop.** These protect the person's time and money, so they were worth doing properly.
-- **An invite gate, a $0.25 cap and 5 runs a day.** A public link that spends real credit is a liability.
-  The demo chat lets anyone without a code see the whole flow.
-- **Mock mode.** I had no fal credit. Replaying recorded runs through the same interface let me build
+- **A login, a $0.25 cap and 5 runs a day.** A public link that spends real credit is a liability.
+  The example chat lets anyone without a login see the whole flow.
+- **A guided tour.** A first visit gets one short card per feature, pointing at the real control. It opens
+  once per login, and the last card says plainly what is a placeholder.
+- **Mock mode.** I had no fal credit. Replaying scripted runs through the same interface let me build
   and test every state, including the failures, without spending anything.
 
 ## What I left for V2, and why
 
-Login comes first: it fixes the two real gaps, history that follows you and limits that clearing
-cookies can't reset. I left it out because it adds a database and an auth flow, and the core loop
-mattered more within two days. A model and format picker comes next, for people who already know
+The first version had only an invite code. After feedback I added a login ID and password, without a
+database: salted hashes sit in the server's settings, and each chat belongs to the login that made it.
+What still waits is storing chats on the server, so history follows you to another device and clearing
+cookies can't reset the daily limit. That needs a database, and the core loop mattered more. A model and format picker comes next, for people who already know
 what they want. Saved recipes, side-by-side variations, audio and 3D, and sharing follow. Each is
 useful, but none of them matters if the first prompt doesn't come back as an image.
 
@@ -45,6 +48,9 @@ useful, but none of them matters if the first prompt doesn't come back as an ima
 - **Ids are only unique where they say they are.** In the browser check, a second result hid the
   first: both runs reused the same operation id, so the morph animation treated them as one element.
   Namespacing ids by turn fixed it. A test now pins it.
+- **Get a second reader for security code.** A review of the login found that a failed session check could
+  show one person another's saved chats in a shared browser. Now nothing is read until the server says
+  who is signed in, and everything saved is kept per login.
 - **The cost cap lives on the account.** `safetyCapUsd` is a preference, not a per-run option, so the
   server sets it once and also rejects over-cap approvals itself.
 - **Check the key early.** A free check showed the key lacks the AGENT preset. Better to find that

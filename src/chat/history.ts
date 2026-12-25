@@ -1,6 +1,8 @@
+import { accountKey } from "./account";
+
 /**
- * This browser's chat list. fal's own conversation list is never shown: every invited
- * person shares one fal account, so it would hold everyone's chats.
+ * This browser's chat list, one per login. fal's own conversation list is never shown: every
+ * login shares one fal account, so it would hold everyone's chats.
  */
 export type ChatMeta = {
   id: string;
@@ -19,7 +21,7 @@ const MAX = 100;
 
 export function listChats(): ChatMeta[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "[]") as unknown;
+    const raw = JSON.parse(localStorage.getItem(accountKey(KEY)) ?? "[]") as unknown;
     if (!Array.isArray(raw)) return [];
     return (raw as ChatMeta[]).filter((c) => c && typeof c.id === "string").sort((a, b) => b.updatedAt - a.updatedAt);
   } catch {
@@ -35,7 +37,7 @@ export function upsertChat(m: ChatMeta): void {
   const rest = listChats().filter((c) => c.id !== m.id);
   const next = [m, ...rest].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX);
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    localStorage.setItem(accountKey(KEY), JSON.stringify(next));
   } catch {
     // Storage full or blocked: history is a convenience, the chat still works.
   }

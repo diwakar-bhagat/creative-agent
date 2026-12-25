@@ -1,17 +1,63 @@
-import { randomUUID } from "node:crypto";
-import { checkInvite, json, readSession, sessionCookie, today } from "../_lib/auth.js";
+import { checkLogin, json, readCookieSession, readSession, sessionCookie, startSession } from "../_lib/auth.js";
 import { body } from "../_lib/http.js";
 
-/** Exchange an invite code for a session cookie. Re-entering a code keeps the day's run count. */
-export async function POST(req: Request): Promise<Response> {
-  const { code } = await body<{ code: string }>(req);
-  if (typeof code !== "string" || !checkInvite(code)) return json({ code: "bad-invite" }, 401);
-  const s = readSession(req) ?? { ownerId: randomUUID(), day: today(), runs: 0 };
-  return new Response(null, { status: 204, headers: { "set-cookie": sessionCookie(s) } });
+const MAX_TRIES = 10;
+/** Across every login ID one address tries. */
+const MAX_TRIES_ADDRESS = 40;
+const MAX_KEYS = 5000;
+const WINDOW_MS = 15 * 60_000;
+/** Wrong tries per address and login. In this server's memory only: it slows guessing, it can't stop it. */
+const tries = new Map<string, { count: number; until: number }>();
+
+/** Tests only. */
+export function resetAttempts(): void {
+  tries.clear();
 }
 
-/** 200 with the mode when the browser has a session, 401 otherwise. */
+/** Sign in with a login ID and password. Signing back in keeps the day's run count. */
+export async function POST(req: Request): Promise<Response> {
+  const { login, password } = await body<{ login: string; password: string }>(req);
+  if (typeof login !== "string" || typeof password !== "string" || login.length > 100 || password.length > 200) {
+    return json({ code: "bad-login" }, 401);
+  }
+  // Vercel sets this header itself, so a visitor can't choose it there.
+  const address = req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "";
+  const mine = `${address}|${login.trim().toLowerCase()}`;
+  if (triesOf(mine) >= MAX_TRIES || triesOf(address) >= MAX_TRIES_ADDRESS) return json({ code: "too-many" }, 429);
+  // Counted before the check, so a burst sent at once can't slip past the limit. A good login clears it.
+  count(mine);
+  count(address);
+
+  const id = await checkLogin(login, password);
+  if (!id) return json({ code: "bad-login" }, 401);
+  tries.delete(mine);
+  tries.delete(address);
+  return new Response(null, { status: 204, headers: { "set-cookie": sessionCookie(startSession(id, readCookieSession(req))) } });
+}
+
+function triesOf(key: string): number {
+  const t = tries.get(key);
+  return t && t.until > Date.now() ? t.count : 0;
+}
+
+function count(key: string): void {
+  const now = Date.now();
+  if (tries.size >= MAX_KEYS) for (const [k, t] of tries) if (t.until <= now) tries.delete(k);
+  // Still full of live entries: forget the oldest, so memory stays bounded.
+  if (tries.size >= MAX_KEYS) tries.delete(tries.keys().next().value!);
+  const t = tries.get(key);
+  tries.set(key, t && t.until > now ? { count: t.count + 1, until: t.until } : { count: 1, until: now + WINDOW_MS });
+}
+
+/** Who is signed in and the mode, or 401. */
 export async function GET(req: Request): Promise<Response> {
-  if (!readSession(req)) return json({ code: "no-session" }, 401);
-  return json({ mode: process.env.FAL_MODE === "mock" ? "mock" : "live" });
+  const s = readSession(req);
+  if (!s) return json({ code: "no-session" }, 401);
+  return json({ mode: process.env.FAL_MODE === "mock" ? "mock" : "live", login: s.login });
+}
+
+/** Sign out. */
+export async function DELETE(req: Request): Promise<Response> {
+  const s = readCookieSession(req);
+  return new Response(null, { status: 204, headers: s ? { "set-cookie": sessionCookie({ ...s, signedOut: true }) } : {} });
 }

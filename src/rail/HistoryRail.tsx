@@ -6,10 +6,20 @@ import { PageHeader } from "../ui/PageHeader";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-type Props = { activeId?: string; mode?: "live" | "mock"; onNavigate?: () => void };
+type Props = {
+  activeId?: string;
+  mode?: "live" | "mock";
+  onNavigate?: () => void;
+  /** Who is signed in. */
+  login?: string;
+  onTour?: () => void;
+  onSignOut?: () => void;
+};
+
+const row = "min-h-11 self-start text-left leading-[44px] hover:text-fg sm:min-h-0 sm:leading-normal";
 
 /** This browser's chats, newest first: each row its name, what it made and what it cost. */
-export function HistoryRail({ activeId, mode, onNavigate }: Props) {
+export function HistoryRail({ activeId, mode, onNavigate, login, onTour, onSignOut }: Props) {
   const [chats, setChats] = useState(listChats);
   useEffect(() => {
     const refresh = () => setChats(listChats());
@@ -37,7 +47,7 @@ export function HistoryRail({ activeId, mode, onNavigate }: Props) {
           New chat
         </Link>
       </div>
-      <nav aria-label="Chats" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+      <nav aria-label="Chats" data-tour="chats" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
         {groups.length === 0 ? (
           <p className="px-2 pt-3 text-[13px] text-muted">Your chats in this browser show up here.</p>
         ) : (
@@ -70,11 +80,33 @@ export function HistoryRail({ activeId, mode, onNavigate }: Props) {
         )}
       </nav>
       <div className="flex flex-col gap-1 border-t border-rule px-5 py-3 type-label">
-        {mode === "mock" && <span>Mock mode: replays recorded runs</span>}
+        {mode === "mock" && <span data-tour="mock">Mock mode: replays examples, makes nothing new</span>}
         <BrandKitButton />
         <Link to="/demo" onClick={onNavigate} className="min-h-11 self-start leading-[44px] hover:text-fg sm:min-h-0 sm:leading-normal">
-          Demo chat
+          Example chat
         </Link>
+        {onTour && (
+          <button
+            type="button"
+            onClick={() => {
+              onNavigate?.();
+              onTour();
+            }}
+            className={row}
+          >
+            Take the tour
+          </button>
+        )}
+        {onSignOut && (
+          <span className="flex min-w-0 items-center justify-between gap-3">
+            <span title={login} className="min-w-0 truncate">
+              {login}
+            </span>
+            <button type="button" onClick={onSignOut} className={`${row} shrink-0`}>
+              Sign out
+            </button>
+          </span>
+        )}
       </div>
     </div>
   );

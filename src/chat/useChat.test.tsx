@@ -400,3 +400,54 @@ test("opening a chat does not rewrite its history row while it loads", async () 
   window.removeEventListener("ca-chats", writes);
   expect(writes).not.toHaveBeenCalled();
 });
+
+test("a chat the server forgot opens from this browser's copy, and one with no copy is missing", async () => {
+  upsertChat({ id: "c1", token: "t1", title: "x", updatedAt: 1, spentUsd: 0.08 });
+  let gone = false;
+  mockFetch((u) => {
+    if (gone) return jsonRes({ code: "not-found" }, 404);
+    if (u.startsWith("/api/chats/c1?")) return jsonRes({ turns: [{ responseId: "r1", user: { kind: "user", id: "u", text: "a cup", attachments: [] }, items: [text("a", "here")] }], spentUsd: 0.08 });
+    return jsonRes({}, 404);
+  });
+  const first = renderHook(() => useChat("c1"));
+  await waitFor(() => expect(first.result.current.items).toHaveLength(2));
+  first.unmount();
+
+  gone = true;
+  const onMissing = vi.fn();
+  const onSavedCopy = vi.fn();
+  const again = renderHook(() => useChat("c1", { onMissing, onSavedCopy }));
+  await waitFor(() => expect(again.result.current.items).toHaveLength(2));
+  expect(onSavedCopy).toHaveBeenCalled();
+  expect(onMissing).not.toHaveBeenCalled();
+  expect(getChat("c1")?.spentUsd).toBe(0.08);
+
+  upsertChat({ id: "c2", token: "t", title: "y", updatedAt: 1 });
+  renderHook(() => useChat("c2", { onMissing }));
+  await waitFor(() => expect(onMissing).toHaveBeenCalled());
+});
+
+test("a server hiccup on load is retried, and never forgets a running response", async () => {
+  upsertChat({ id: "c1", token: "t1", title: "x", updatedAt: 1, activeResponseId: "r2" });
+  localStorage.setItem("ca_turns_v1:c1", JSON.stringify({ at: 1, turns: [{ key: "r1", responseId: "r1", user: { kind: "user", id: "u", text: "a cup", attachments: [] }, items: [] }] }));
+  const f = mockFetch(() => jsonRes({}, 502));
+  const onSavedCopy = vi.fn();
+  renderHook(() => useChat("c1", { onSavedCopy, backoffMs: [0, 0, 0] }));
+  await waitFor(() => expect(onSavedCopy).toHaveBeenCalled());
+  expect(calls(f, "/api/chats/c1?")).toHaveLength(4);
+  expect(getChat("c1")?.activeResponseId).toBe("r2");
+});
+
+test("leaving the screen drops the stream of a chat created here", async () => {
+  let signal: AbortSignal | null | undefined;
+  mockFetch((u, i) => {
+    if (u === "/api/chats") return jsonRes({ id: "c1", token: "t1" });
+    signal = i?.signal;
+    return sse([snap("r1", [text("a", "x")])], true);
+  });
+  const h = renderHook(() => useChat(undefined));
+  await act(async () => void h.result.current.send("a cup", []));
+  await waitFor(() => expect(signal).toBeDefined());
+  h.unmount();
+  expect(signal?.aborted).toBe(true);
+});
