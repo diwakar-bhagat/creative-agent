@@ -27,7 +27,7 @@ export function Login() {
       <PageHeader
         className="mx-auto w-full max-w-[720px] px-4 sm:px-6"
         action={
-          <Link to="/demo" className={headerLink}>
+          <Link to="/demo" className={`${headerLink} max-[379px]:hidden`}>
             See an example chat
           </Link>
         }

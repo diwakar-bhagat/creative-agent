@@ -39,9 +39,9 @@ export function DemoChat() {
       <PageHeader
         className="mx-auto w-full max-w-[720px] px-4 sm:px-6"
         action={
-          <span className="flex items-center gap-4">
+          <span className="flex items-center gap-3 sm:gap-4">
             <button type="button" onClick={() => setTour(true)} className={headerLink}>
-              Explain this chat
+              Explain<span className="max-[379px]:hidden">&nbsp;this chat</span>
             </button>
             <Link to="/login" className={headerLink}>
               Sign in

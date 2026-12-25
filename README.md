@@ -108,7 +108,7 @@ npm run dev                       # http://localhost:5173
 ```
 
 ```bash
-npm test             # 327 tests
+npm test             # 328 tests
 npm run lint         # oxlint, no warnings allowed
 npm run build        # type check, client build, and a check that the server loads the way Vercel runs it
 npm run check-key    # free: can FAL_KEY reach the Agent API?

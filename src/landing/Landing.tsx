@@ -233,8 +233,8 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
       <PageHeader
         className="relative z-10 mx-auto w-full max-w-[1280px] px-4 sm:px-8"
         action={
-          <span className="flex items-center gap-4">
-            <Link to="/demo" className={headerLink}>
+          <span className="flex items-center gap-3 sm:gap-4">
+            <Link to="/demo" className={`${headerLink} max-[379px]:hidden`}>
               Example
             </Link>
             {signedIn ? (
@@ -242,7 +242,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
                 Your chats
               </Button>
             ) : (
-              <Link to="/login" className="press lit inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-[14px] font-medium text-on-accent sm:min-h-9">
+              <Link to="/login" className="press lit inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-accent px-4 text-[14px] font-medium text-on-accent sm:min-h-9">
                 Sign in
               </Link>
             )}
