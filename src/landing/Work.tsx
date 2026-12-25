@@ -152,9 +152,11 @@ export function Work({ piece, busy, opening, demoChat, left, onLeft, onSee, onCh
             <a href={now} download={`picture.${now.slice(11, now.indexOf(";"))}`} className="press inline-flex min-h-11 items-center font-medium text-fg underline decoration-rule underline-offset-4 hover:decoration-fg sm:min-h-9">
               Save picture
             </a>
-            <button type="button" onClick={() => onChat(now)} className="press inline-flex min-h-11 items-center text-muted hover:text-fg sm:min-h-9">
-              {demoChat ? "See how the chat makes a video (demo)" : "Turn it into a video in a chat"}
-            </button>
+            {!demoChat && (
+              <button type="button" onClick={() => onChat(now)} className="press inline-flex min-h-11 items-center text-muted hover:text-fg sm:min-h-9">
+                Turn it into a video in a chat
+              </button>
+            )}
           </div>
         </div>
       )}

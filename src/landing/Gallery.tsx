@@ -4,7 +4,7 @@ import type { Shot } from "./shots";
  * Pictures around the box on a wide screen, a row to swipe on a narrow one. Point at one: it
  * straightens and comes forward, the rest dim, and the light takes its colours.
  */
-export function Gallery({ shots, front, onFront, onUse }: { shots: Shot[]; front: number; onFront: (i: number | null) => void; onUse: (s: Shot) => void }) {
+export function Gallery({ shots, front, onFront, onUse }: { shots: Shot[]; front: number | null; onFront: (i: number | null) => void; onUse: (s: Shot) => void }) {
   return (
     <ul className="shots" aria-label="Pictures made here" onPointerLeave={() => onFront(null)}>
       {shots.map((s, i) => (

@@ -35,10 +35,10 @@ export function Login() {
       <main className="mx-auto flex w-full max-w-[600px] flex-1 flex-col justify-center gap-8 px-4 pb-16 sm:px-6">
         <div className="flex flex-col items-center gap-3 text-center">
           <h1 className="type-display">
-            {kept?.locked ? `Sign in to see your ${kept.locked.video ? "opening frame" : "picture"}` : kept?.image ? "Sign in to keep your picture" : "Make images and short videos"}
+            {kept?.locked ? `Sign in to see your ${kept.locked.video ? "opening frame" : "picture"}` : kept?.image ? "Sign in to keep your picture" : "Sign in"}
           </h1>
           <p className="max-w-[440px] text-[16px] text-muted">
-            {kept?.locked || kept?.image ? "It's waiting in this tab." : "Say what you want in plain words. An agent plans it, shows you the price and makes it."}
+            {kept?.locked || kept?.image ? "It's waiting in this tab." : "Your free pictures and your chats are behind one login."}
           </p>
         </div>
         {params.get("google") === "failed" && (

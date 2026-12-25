@@ -62,18 +62,10 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
   const [params, setParams] = useSearchParams();
   const [error, setError] = useState<string | null>(params.get("google") === "failed" ? GOOGLE_FAILED : null);
 
-  // The picture in front finishes the headline and colours the light.
   const [still] = useState(stillness);
-  const [turn, setTurn] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [pointed, setPointed] = useState<number | null>(null);
-  const front = pointed ?? turn;
-  const moving = !still && !paused && pointed === null && !piece && !text;
-  useEffect(() => {
-    if (!moving) return;
-    const t = setInterval(() => !document.hidden && setTurn((n) => (n + 1) % SHOTS.length), 3600);
-    return () => clearInterval(t);
-  }, [moving]);
+  /** The picture being pointed at, and the one whose colours the light has. */
+  const [front, setFront] = useState<number | null>(null);
+  const [lit, setLit] = useState(0);
 
   const alive = useRef(true);
   useEffect(() => {
@@ -212,7 +204,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
 
   function use(s: Shot) {
     setText(s.prompt);
-    setTurn(SHOTS.indexOf(s));
+    setLit(SHOTS.indexOf(s));
     box.current?.focus();
   }
 
@@ -225,7 +217,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
     : !ready
       ? signedIn
         ? "Free pictures are off right now."
-        : "Sign in to make pictures and videos."
+        : "Sign in to make pictures."
       : !signedIn && FREE_MODELS[model].needsLogin
         ? `${FREE_MODELS[model].name}. Free with a login.`
         : info.left > 0
@@ -233,7 +225,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
           : signedIn
             ? "No free pictures left today."
             : "Sign in to make more today.";
-  const [l1, l2] = SHOTS[front].light;
+  const [l1, l2] = SHOTS[front ?? lit].light;
 
   return (
     <div className="stage flex min-h-dvh flex-col" style={{ "--l1": l1, "--l2": l2 } as React.CSSProperties}>
@@ -278,23 +270,17 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
           ) : (
             <>
               <h1 className="type-hero">
-                <span className="sr-only">Make pictures and videos just by typing</span>
-                <span aria-hidden>
-                  Make{" "}
-                  <span key={front} className="swap">
-                    {SHOTS[front].make}
-                  </span>
-                  <br />
-                  just by typing
-                </span>
+                Make a picture{" "}
+                <br />
+                just by typing
               </h1>
-              <p className="max-w-[400px] text-center text-[16px] text-muted text-balance">Describe it and watch it get planned and made. Try it before you sign up.</p>
+              <p className="max-w-[400px] text-center text-[16px] text-muted text-balance">Describe it, and it is planned and made in seconds. Try it before you sign up.</p>
             </>
           )}
 
           <div className="relative w-full max-w-[560px]">
             <div aria-hidden className="glow" data-busy={busy || undefined} />
-            <BorderBeam active={!still} colorVariant="colorful" theme="dark" className="rounded-[20px]">
+            <BorderBeam active={busy && !still} colorVariant="colorful" theme="dark" className="rounded-[20px]">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -304,7 +290,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
                 className="composer-card flex flex-col gap-2 p-2.5"
               >
                 <label htmlFor="try" className="sr-only">
-                  Describe a picture or video
+                  Describe a picture
                 </label>
                 <textarea
                   id="try"
@@ -312,7 +298,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
                   rows={piece ? 2 : 3}
                   value={text}
                   maxLength={FREE_PROMPT_MAX}
-                  placeholder="A UGC video of a pen on a messy desk"
+                  placeholder="A pen on a messy desk, soft morning light"
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -346,17 +332,12 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
             )}
           </div>
 
-          {!piece && <Gallery shots={SHOTS} front={front} onFront={setPointed} onUse={use} />}
-          {!piece && !still && (
-            <button type="button" onClick={() => setPaused((p) => !p)} className="press relative inline-flex min-h-11 items-center px-3 text-[13px] text-muted hover:text-fg">
-              {paused ? "Play the slideshow" : "Pause the slideshow"}
-            </button>
-          )}
+          {!piece && <Gallery shots={SHOTS} front={front} onFront={setFront} onUse={use} />}
         </div>
 
         <section aria-labelledby="after" className="mx-auto w-full max-w-[960px] px-4 pt-16 pb-24 sm:px-8">
           <h2 id="after" className="type-title">
-            With a login, you get the whole agent
+            {info?.demoChat ? "Next: the agent chat, now in demo" : "With a login, you get the whole agent"}
           </h2>
           <dl className="mt-6 grid gap-3 md:grid-cols-3">
             {STEPS.map(([name, line]) => (
@@ -366,7 +347,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
               </div>
             ))}
           </dl>
-          {info?.demoChat && <p className="mt-4 text-[14px] text-muted">The chat is in demo mode today: it replays example runs. The free pictures above are really made.</p>}
+          {info?.demoChat && <p className="mt-4 text-[14px] text-muted">The chat replays example runs for now and makes nothing new. The free pictures above are really made.</p>}
           <Link to="/demo?tour=1" className={`${headerLink} mt-4`}>
             See an example chat, explained
           </Link>

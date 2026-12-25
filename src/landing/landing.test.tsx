@@ -6,7 +6,7 @@ import { AppRoutes } from "../app/App";
 import { clearKept, keep, readKept, toFile } from "./kept";
 
 const res = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
-type Free = { ready: boolean; signedIn: boolean; accounts?: boolean; google?: boolean; left: number };
+type Free = { ready: boolean; signedIn: boolean; accounts?: boolean; google?: boolean; demoChat?: boolean; left: number };
 const PLAN = { title: "Smooth Ink Flow", video: false, steps: ["Set the pen on paper", "Use window light", "Move in close"], ticket: "T" };
 const LOCKED = { locked: { preview: "data:image/jpeg;base64,/9j/TINY", sealed: "SEALED" }, left: 1 };
 const PICTURE = { image: "/9j/AAAA", mimeType: "image/jpeg", ref: "REF" };
@@ -53,7 +53,7 @@ const visitor: Free = { ready: true, signedIn: false, left: 2 };
 
 async function describePicture(words: string) {
   await screen.findByText(/2 free pictures today/);
-  await userEvent.type(screen.getByLabelText("Describe a picture or video"), words);
+  await userEvent.type(screen.getByLabelText("Describe a picture"), words);
 }
 async function fill(password = "tram-42-window") {
   await userEvent.type(await screen.findByLabelText("Login ID"), "reviewer");
@@ -89,8 +89,8 @@ test("a visitor's picture is planned, made and shown blurred, then a login opens
   ]);
 
   expect(screen.getByRole("link", { name: "Save picture" })).toHaveAttribute("download", "picture.jpeg");
-  await userEvent.click(screen.getByRole("button", { name: "See how the chat makes a video (demo)" }));
-  expect(await screen.findByRole("heading", { name: "Your picture is here" })).toBeInTheDocument();
+  // The chat only replays examples, so nothing sends them there for a video.
+  expect(screen.queryByRole("button", { name: /video/ })).toBeNull();
 });
 
 test("someone with a login can sign in from the same popup", async () => {
@@ -143,13 +143,13 @@ test("a lock that has run out says so and gives the words back", async () => {
   await screen.findByRole("dialog");
   await fill("tram-42-window{Enter}");
   expect(await screen.findByRole("alert")).toHaveTextContent("That picture ran out after a day. Make it again.");
-  expect(screen.getByLabelText("Describe a picture or video")).toHaveValue("a red kite");
+  expect(screen.getByLabelText("Describe a picture")).toHaveValue("a red kite");
 });
 
 test("with free pictures switched off, the words survive signing in", async () => {
   const sent = open("/", { ready: false, signedIn: false, accounts: false, left: 0 });
-  await screen.findByText("Sign in to make pictures and videos.");
-  await userEvent.type(screen.getByLabelText("Describe a picture or video"), "a red kite");
+  await screen.findByText("Sign in to make pictures.");
+  await userEvent.type(screen.getByLabelText("Describe a picture"), "a red kite");
   await userEvent.click(screen.getByRole("button", { name: "Sign in to make it" }));
   await fill("tram-42-window{Enter}");
   await waitFor(() => expect(screen.getByPlaceholderText("Describe an image or video")).toHaveValue("a red kite"));
@@ -159,7 +159,7 @@ test("with free pictures switched off, the words survive signing in", async () =
 test("the sharper model asks for a login first, then makes the picture", async () => {
   const sent = open("/", visitor);
   await userEvent.click(await screen.findByRole("radio", { name: "Sharper" }));
-  await userEvent.type(screen.getByLabelText("Describe a picture or video"), "a red kite{Enter}");
+  await userEvent.type(screen.getByLabelText("Describe a picture"), "a red kite{Enter}");
   expect(sent).toEqual([]);
   await screen.findByRole("dialog", { name: "Sign in to make it" });
   await fill("tram-42-window{Enter}");
@@ -171,13 +171,13 @@ test("a refused prompt says so and keeps the words", async () => {
   open("/", visitor, { plan: () => res({ code: "blocked" }, 422) });
   await describePicture("something bad{Enter}");
   expect(await screen.findByRole("alert")).toHaveTextContent("This prompt can't be made here. Try describing something else.");
-  expect(screen.getByLabelText("Describe a picture or video")).toHaveValue("something bad");
+  expect(screen.getByLabelText("Describe a picture")).toHaveValue("something bad");
 });
 
 test("pressing a picture on the page fills in the words that made it", async () => {
   open("/", visitor);
   await userEvent.click(await screen.findByRole("button", { name: "Use this: Sneaker launch" }));
-  expect(screen.getByLabelText("Describe a picture or video")).toHaveValue("Plain red running shoe mid-air, burst of red and orange powder, dark studio, high speed product photo, no logo");
+  expect(screen.getByLabelText("Describe a picture")).toHaveValue("Plain red running shoe mid-air, burst of red and orange powder, dark studio, high speed product photo, no logo");
 });
 
 test("a kept picture becomes a file the message box can upload", () => {
@@ -189,7 +189,7 @@ test("a kept picture becomes a file the message box can upload", () => {
 async function opened(answers: Answers = {}) {
   const sent = open("/try", { ...visitor, signedIn: true, left: 10 }, answers);
   await screen.findByText(/10 free pictures today/);
-  await userEvent.type(screen.getByLabelText("Describe a picture or video"), "a red kite{Enter}");
+  await userEvent.type(screen.getByLabelText("Describe a picture"), "a red kite{Enter}");
   await screen.findByRole("img", { name: "a red kite" });
   return sent;
 }
@@ -270,7 +270,7 @@ test("pressing twice makes one, and an answer for an older picture is dropped", 
   await userEvent.click(night);
   await userEvent.click(night);
   expect(sent.filter(([u]) => u === "/api/try/change")).toHaveLength(1);
-  await userEvent.type(screen.getByLabelText("Describe a picture or video"), " again{Enter}");
+  await userEvent.type(screen.getByLabelText("Describe a picture"), " again{Enter}");
   await screen.findByRole("img", { name: "a red kite again" });
   answer(res({ image: "/9j/late", left: 5 }));
   await new Promise((r) => setTimeout(r, 20));
@@ -282,4 +282,20 @@ test("with no pictures left the moves go away and the page says why", async () =
   await userEvent.click(screen.getByRole("button", { name: "Move closer" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("You've made all of today's free pictures.");
   expect(screen.queryByRole("button", { name: "Move closer" })).toBeNull();
+});
+
+test("once the chat makes real videos, the picture can go there", async () => {
+  open("/try", { ...visitor, signedIn: true, demoChat: false });
+  await screen.findByText(/10 free pictures today/);
+  await userEvent.type(screen.getByLabelText("Describe a picture"), "a red kite{Enter}");
+  await userEvent.click(await screen.findByRole("button", { name: "Turn it into a video in a chat" }));
+  expect(await screen.findByRole("heading", { name: "Your picture is here" })).toBeInTheDocument();
+});
+
+test("nothing on the page moves or changes by itself", async () => {
+  open("/", visitor);
+  await screen.findByText(/2 free pictures today/);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Make a picture just by typing");
+  expect(screen.queryByRole("button", { name: /slideshow/ })).toBeNull();
+  expect(document.querySelector("[data-front]")).toBeNull();
 });

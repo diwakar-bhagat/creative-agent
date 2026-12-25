@@ -313,18 +313,6 @@ html:has(.stage) {
     font-size: 60px;
   }
 }
-.swap {
-  display: inline-block;
-  animation: swap 280ms var(--ease-ui);
-}
-@keyframes swap {
-  from {
-    opacity: 0;
-    filter: blur(6px);
-    transform: translateY(8px);
-  }
-}
-
 .hero {
   position: relative;
   display: flex;

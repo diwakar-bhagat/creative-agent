@@ -21,7 +21,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 test("a signed-out visitor sees the home page, not a login wall", async () => {
   at("/", () => jsonRes({ code: "no-session" }, 401));
-  expect(await screen.findByRole("heading", { level: 1, name: /^Make pictures and videos just by typing/ })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: "Make a picture just by typing" })).toBeInTheDocument();
   expect(screen.queryByLabelText("Login ID")).toBeNull();
 });
 
