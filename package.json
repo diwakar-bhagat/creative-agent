@@ -4,19 +4,20 @@
   "version": "0.1.0",
   "type": "module",
   "engines": {
-    "node": ">=22.22"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "vite",
-    "dev:vercel": "vercel dev",
     "build": "tsc -b && vite build && node scripts/check-server.mjs",
     "preview": "vite preview",
     "test": "vitest run",
+    "lint": "oxlint --deny-warnings",
     "add-login": "node --import tsx scripts/add-login.ts",
     "check-key": "node --env-file=.env.local scripts/check-key.ts"
   },
   "dependencies": {
     "@fal-ai/client": "1.11.0-alpha.4",
+    "@fontsource-variable/hanken-grotesk": "^6.0.0",
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/roboto-mono": "^5.3.1",
     "@neondatabase/serverless": "^1.2.2",
@@ -26,7 +27,7 @@
     "jpeg-js": "^0.4.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.6",
+    "react-router-dom": "^7.18.8",
     "thinking-orbs": "^0.3.2"
   },
   "devDependencies": {
@@ -40,10 +41,10 @@
     "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^31.3.0",
+    "oxlint": "^1.99.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
-    "vercel": "^69.2.0",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
   }

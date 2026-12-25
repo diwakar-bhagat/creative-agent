@@ -34,9 +34,13 @@ export function playBuildUp(el: HTMLElement, variant: BuildUpVariant, onStart?: 
   };
 }
 
+/** What has played since the page loaded. A refresh empties it. */
+const played = new Set<string>();
+
 /**
- * Plays the build-up when `play` is true on mount. With `onceKey` it plays once per browser tab
- * (the new-chat hero); without it, every time.
+ * Plays the build-up when `play` is true on mount. With `onceKey` it plays on every page load,
+ * refreshes included, but not when you come back to the screen without one. Typing or clicking
+ * in the element finishes it at once, so it never makes anyone wait.
  */
 export function useBuildUp(
   ref: RefObject<HTMLElement | null>,
@@ -45,7 +49,13 @@ export function useBuildUp(
 ) {
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!play || !el || (onceKey && sessionStorage.getItem(onceKey))) return;
-    return playBuildUp(el, variant, () => onceKey && sessionStorage.setItem(onceKey, "1"));
+    if (!play || !el || (onceKey && played.has(onceKey))) return;
+    const stop = playBuildUp(el, variant, () => onceKey && played.add(onceKey));
+    const events = ["pointerdown", "keydown"] as const;
+    for (const e of events) el.addEventListener(e, stop, { once: true });
+    return () => {
+      for (const e of events) el.removeEventListener(e, stop);
+      stop();
+    };
   }, [ref, play, variant, onceKey]);
 }

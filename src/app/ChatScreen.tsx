@@ -56,7 +56,7 @@ export function ChatScreen({ mode, login, free }: { mode?: "live" | "mock"; logi
     return () => clearTimeout(t);
   }, [toast]);
 
-  const uploadContext = useCallback(() => chat.ensureChat(), [chat.ensureChat]); // eslint-disable-line react-hooks/exhaustive-deps
+  const uploadContext = useCallback(() => chat.ensureChat(), [chat.ensureChat]); // oxlint-disable-line react-hooks/exhaustive-deps -- chat is a new object every render
   const empty = chat.items.length === 0 && !chat.loading;
   const ranHere = useRanHere(id, chat.status === "running") || pollo.live;
   useBuildUp(composerBox, empty, { variant: "generation", onceKey: "built-up" });

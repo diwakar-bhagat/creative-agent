@@ -93,12 +93,12 @@ Follow one message through the code:
 
 1. A real run on fal, then fix what it shows.
 2. Chats stored on the server, so history follows the login, with the run limit beside it.
-3. Checks on every pull request (GitHub Actions). Today the build runs the type check and a server check, and I run the tests by hand.
+3. Checks on every pull request (GitHub Actions). Today the build runs the type check and a server check, and I run the tests, the linter and `npm audit` by hand.
 4. Saved recipes, upscale and extend, audio and 3D.
 
 ## Run it yourself
 
-Node 22.22.2 or newer in the 22 line, or 24.15 or newer.
+Node 24.
 
 ```bash
 npm i
@@ -108,7 +108,8 @@ npm run dev                       # http://localhost:5173
 ```
 
 ```bash
-npm test             # 318 tests
+npm test             # 327 tests
+npm run lint         # oxlint, no warnings allowed
 npm run build        # type check, client build, and a check that the server loads the way Vercel runs it
 npm run check-key    # free: can FAL_KEY reach the Agent API?
 ```

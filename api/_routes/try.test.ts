@@ -3,7 +3,7 @@ import jpeg from "jpeg-js";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { hashPassword } from "../_lib/auth.js";
 import { setDb } from "../_lib/db.js";
-import { freshDb, startDb, stopDb } from "../test-db.js";
+import { freshDb, startDb, stopDb } from "../_test-db.js";
 import { POST as signIn, resetAttempts } from "./session.js";
 import { GET, POST } from "./try.js";
 import { POST as change } from "./try/change.js";

@@ -13,13 +13,8 @@ import { useBuildUp } from "../ui/useBuildUp";
 import { Gallery } from "./Gallery";
 import { SHOTS, type Shot } from "./shots";
 import { clearKept, keep, readKept } from "./kept";
+import { Steps } from "./Steps";
 import { whatItIs, Work, type Piece } from "./Work";
-
-const STEPS = [
-  ["Describe", "Say what you want in plain words. Add a photo if you have one."],
-  ["Check", "In Guided, the agent shows its plan and the price, then waits for you."],
-  ["Keep", "Chats are saved to your login in this browser. Reopen one and carry on."],
-];
 
 const MODELS = (Object.keys(FREE_MODELS) as FreeModel[]).map((value) => ({ value, label: FREE_MODELS[value].label }));
 
@@ -70,7 +65,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
   const [front, setFront] = useState<number | null>(null);
   const [lit, setLit] = useState(0);
 
-  // The same drawing-in, in dotted grid lines, as the chat's own box. Once a tab, and never over work in progress.
+  // The same drawing-in, in dotted grid lines, as the chat's own box. On every page load, and never over work in progress.
   useBuildUp(card, !piece && !readKept(), { variant: "generation", onceKey: "built-up-home" });
 
   const alive = useRef(true);
@@ -97,7 +92,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
     return () => {
       alive.current = false;
     };
-  }, []);
+  }, []); // oxlint-disable-line react-hooks/exhaustive-deps -- once, when the page opens
 
   // A moment to see that it's theirs, then the login.
   const shown = useRef<string | null>(readKept()?.locked?.sealed ?? null);
@@ -113,7 +108,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
   const hasPicture = Boolean(piece?.locked || piece?.url);
   useEffect(() => {
     if (busy || hasPicture) result.current?.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
-  }, [busy, hasPlan, hasPicture]);
+  }, [busy, hasPlan, hasPicture, still]);
 
   const prompt = text.trim();
   const ready = info?.ready ?? false;
@@ -287,7 +282,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
           <div className="relative w-full max-w-[560px]">
             <div aria-hidden className="glow" data-on={busy || front !== null || undefined} />
             <div ref={card}>
-            <BorderBeam active={!still} colorVariant="colorful" theme="dark" strength={busy ? 1 : 0.7} className="rounded-[20px]">
+            <BorderBeam active={!still} size="pulse-outside" colorVariant="colorful" theme="dark" strength={busy ? 1 : 0.8} className="rounded-[20px]">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -316,7 +311,8 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
                   className="w-full resize-none bg-transparent px-2 py-1.5 text-[16px] leading-6 outline-none placeholder:text-muted"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  {ready ? <Segmented label="Free model" options={MODELS} value={model} onChange={setModel} disabled={busy} /> : <span />}
+                  {/* Shown before the answer comes back, so it is part of the box when the box draws itself in. */}
+                  {!info || ready ? <Segmented label="Free model" options={MODELS} value={model} onChange={setModel} disabled={busy} /> : <span />}
                   {/* While it works the button keeps keyboard focus, so it is only marked as disabled. */}
                   <button
                     type="submit"
@@ -343,18 +339,17 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
           {!piece && <Gallery shots={SHOTS} front={front} onFront={setFront} onUse={use} />}
         </div>
 
-        <section aria-labelledby="after" className="mx-auto w-full max-w-[960px] px-4 pt-16 pb-24 sm:px-8">
+        <section aria-labelledby="after" className="mx-auto w-full max-w-[1280px] px-4 pt-16 pb-24 sm:px-8">
           <h2 id="after" className="type-title">
-            {info?.demoChat ? "Next: the agent chat, now in demo" : "With a login, you get the whole agent"}
+            {info?.demoChat ? (
+              <>
+                Next: the agent chat, <span className="text-muted">now in demo</span>
+              </>
+            ) : (
+              "With a login, you get the whole agent"
+            )}
           </h2>
-          <dl className="mt-6 grid gap-3 md:grid-cols-3">
-            {STEPS.map(([name, line]) => (
-              <div key={name} className="card">
-                <dt className="font-medium">{name}</dt>
-                <dd className="text-[14px] leading-6 text-muted">{line}</dd>
-              </div>
-            ))}
-          </dl>
+          <Steps />
           {info?.demoChat && <p className="mt-4 text-[14px] text-muted">The chat replays example runs for now and makes nothing new. The free pictures above are really made.</p>}
           <Link to="/demo?tour=1" className={`${headerLink} mt-4`}>
             See an example chat, explained

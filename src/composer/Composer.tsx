@@ -176,6 +176,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
 
   return (
     <BorderBeam active={running || glow} colorVariant="colorful" theme="auto" strength={running ? 1 : 0.7} className="rounded-[20px]">
+    {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- dropping a file is a shortcut; the attach button does the same */}
     <form data-tour="composer"
       onSubmit={(e) => {
         e.preventDefault();

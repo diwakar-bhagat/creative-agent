@@ -53,6 +53,7 @@ export function Segmented<T extends string>({ label, options, value, onChange, d
   }
 
   return (
+    // oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- focus belongs on the chosen option, not the group
     <div ref={bar} role="radiogroup" aria-label={label} aria-disabled={disabled || undefined} className={`t-tabs shrink-0 ${className}`} onKeyDown={onKeyDown}>
       <span ref={pill} className="t-tabs-pill" aria-hidden="true" />
       {options.map((o) => (

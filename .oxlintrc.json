@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "unicorn", "oxc", "jsx-a11y", "promise"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["dist", "src/vendor/**"],
+  "rules": {
+    // Written for the React Compiler, which this app doesn't use. They flag the "latest value in a
+    // ref" pattern the streaming code relies on, which its tests cover.
+    "react/refs": "off",
+    "react/purity": "off",
+    "react/globals": "off",
+    "react/set-state-in-effect": "off",
+    // role="status" and role="radio" are fine as they are.
+    "jsx-a11y/prefer-tag-over-role": "off",
+    // Only on sign-in forms, where typing is the one thing to do.
+    "jsx-a11y/no-autofocus": "off",
+    // Generated clips have no speech to caption.
+    "jsx-a11y/media-has-caption": "off"
+  }
+}

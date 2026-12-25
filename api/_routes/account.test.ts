@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { hashPassword, ownerIdFor, readSession } from "../_lib/auth.js";
 import { setDb } from "../_lib/db.js";
-import { db, freshDb, startDb, stopDb } from "../test-db.js";
+import { db, freshDb, startDb, stopDb } from "../_test-db.js";
 import { POST as create } from "./account.js";
 import { POST as postChat } from "./chats/index.js";
 import { GET as whoami, POST as signIn, resetAttempts } from "./session.js";

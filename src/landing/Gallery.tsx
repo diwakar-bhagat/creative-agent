@@ -1,8 +1,8 @@
 import type { Shot } from "./shots";
 
 /**
- * Pictures around the box on a wide screen, a row to swipe on a narrow one. Point at one: it
- * straightens and comes forward, the rest dim, and the light takes its colours.
+ * One quiet row under the box, to swipe where it doesn't fit. Point at one: it lifts, the rest
+ * dim, and the light takes its colours.
  */
 export function Gallery({ shots, front, onFront, onUse }: { shots: Shot[]; front: number | null; onFront: (i: number | null) => void; onUse: (s: Shot) => void }) {
   return (

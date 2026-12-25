@@ -12,5 +12,6 @@ export function uploadKind(contentType: string): "image" | "video" | null {
 export function overLimit(contentType: string, size: number): number | null {
   const kind = uploadKind(contentType);
   if (!kind) return null;
-  return size > LIMIT_MB[kind] * 1024 * 1024 ? LIMIT_MB[kind] : null;
+  // Written this way round so a size that isn't a number is refused too.
+  return size >= 0 && size <= LIMIT_MB[kind] * 1024 * 1024 ? null : LIMIT_MB[kind];
 }

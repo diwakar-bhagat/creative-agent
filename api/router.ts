@@ -76,7 +76,14 @@ async function dispatch(incoming: Request): Promise<Response> {
   if (!route) return Response.json({ code: "not-found" }, { status: 404 });
   const fn = route[req.method as keyof Route];
   if (!fn) return new Response(null, { status: 405 });
-  return fn(req);
+  try {
+    return await fn(req);
+  } catch (e) {
+    // "%E0" in an address can't be decoded. That's the caller's mistake, not a fault here.
+    if (e instanceof URIError) return Response.json({ code: "bad-request" }, { status: 400 });
+    console.error(`${req.method} ${path} failed`, e);
+    return Response.json({ code: "server" }, { status: 500 });
+  }
 }
 
 export const GET = dispatch;

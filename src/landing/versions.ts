@@ -27,6 +27,7 @@ export function useVersions(url: string | undefined, sealedRef: string | undefin
     setAt(0);
     setError(null);
     return () => {
+      // oxlint-disable-next-line react-hooks/exhaustive-deps -- a counter, not an element: the newest value is the point
       round.current++;
     };
   }, [url, sealedRef]);

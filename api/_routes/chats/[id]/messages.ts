@@ -1,3 +1,4 @@
+import { cleanAttachments } from "../../../../src/shared/attachments.js";
 import type { AttachmentRef, StreamEvent } from "../../../../src/shared/types.js";
 import { sessionCookie, takeRun, today, type Session } from "../../../_lib/auth.js";
 import { getAgentSource, type AgentSource } from "../../../_lib/agent-source.js";
@@ -8,7 +9,6 @@ import { sseResponse } from "../../../_lib/sse.js";
 export const maxDuration = 300;
 
 const MAX_TEXT = 4000;
-const MAX_ATTACHMENTS = 4;
 
 /** Is this session's last response still running? Waiting for an answer does not block a new message. */
 async function stillRunning(source: AgentSource, s: Session): Promise<boolean> {
@@ -29,7 +29,7 @@ export async function POST(req: Request): Promise<Response> {
   if (s instanceof Response) return s;
 
   const text = String(b.text ?? "").slice(0, MAX_TEXT);
-  const attachments = Array.isArray(b.attachments) ? b.attachments.slice(0, MAX_ATTACHMENTS) : [];
+  const attachments = cleanAttachments(b.attachments, process.env.FAL_MODE === "mock");
   if (!text.trim() && attachments.length === 0) return json({ code: "empty" }, 400);
 
   const source = getAgentSource();

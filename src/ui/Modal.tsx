@@ -35,7 +35,7 @@ type Props = { open: boolean; onClose: () => void; title: string; className?: st
 /** A dialog the page opens itself. Radix handles focus, Esc and screen readers. Scrolls when the screen is short. */
 export function Modal({ open, onClose, title, className = "", children }: Props) {
   const { panel, mounted, cls, setOpen } = useModalPhase();
-  useEffect(() => setOpen(open), [open]);
+  useEffect(() => setOpen(open), [open]); // oxlint-disable-line react-hooks/exhaustive-deps -- setOpen only wraps a state setter
   return (
     <Dialog.Root open={mounted} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
