@@ -83,6 +83,16 @@ describe("takeRun", () => {
 });
 
 describe("logins", () => {
+  test("a value pasted with its name, quotes or line breaks still works", async () => {
+    const entry = `reviewer:${await hashPassword("tram-42-window")}`;
+    const before = process.env.LOGINS;
+    for (const pasted of [`LOGINS=${entry}`, `"${entry}"`, `'LOGINS=${entry}'`, `LOGINS="${entry}"\n`, `other:a:b,\n LOGINS=${entry}`]) {
+      process.env.LOGINS = pasted;
+      expect(await checkLogin("reviewer", "tram-42-window"), pasted.slice(0, 18)).toEqual({ id: "reviewer", made: false });
+    }
+    process.env.LOGINS = before;
+  });
+
   test("the right password gives the login, a wrong one or an unknown login gives null", async () => {
     expect(await checkLogin("reviewer", "tram-42-window")).toEqual({ id: "reviewer", made: false });
     expect(await checkLogin(" Reviewer ", "tram-42-window")).toEqual({ id: "reviewer", made: false });

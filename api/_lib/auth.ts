@@ -155,7 +155,8 @@ export async function hashPassword(password: string, salt = randomBytes(16).toSt
 function logins(): Map<string, { salt: string; hash: string }> {
   const out = new Map<string, { salt: string; hash: string }>();
   for (const entry of (process.env.LOGINS ?? "").split(",")) {
-    const [id, salt, hash] = entry.trim().split(":");
+    // Pasting the whole line from .env.local, or quotes around it, is an easy mistake to make.
+    const [id, salt, hash] = entry.replace(/["'\s]/g, "").replace(/^LOGINS=/i, "").split(":");
     if (id && salt && hash) out.set(id.toLowerCase(), { salt, hash });
   }
   return out;
