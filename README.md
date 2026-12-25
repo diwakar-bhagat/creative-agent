@@ -12,8 +12,8 @@ Product Engineering Intern assignment.
 | --- | --- |
 | The app: login, chat, live progress, attachments, saved chats, tour | Real and running at the link above |
 | The code that calls the fal Agent SDK | Written against the SDK's types and tested with a stand-in client. **It has not completed a real run yet** |
-| Free pictures on the home page | Built and tested with a stand-in. Off until a Cloudflare token is set, and **no real picture has been made with it yet** |
-| Images and videos on the live site | **Placeholders.** The site is in mock mode: it replays scripted agent runs and charges nothing |
+| Free pictures on the home page | **Real.** Made by FLUX.2 on Cloudflare's free daily allowance, about 4 seconds each when I tested it live on 25 December 2026 |
+| Images and videos in the chat on the live site | **Placeholders.** The site is in mock mode: it replays scripted agent runs and charges nothing |
 | Why | The fal key returns 403, "This API key requires the AGENT preset permissions", and the account needs credit |
 | What switches it on | A key with the AGENT preset, credit, and `FAL_MODE=live`. No code change is planned, but a first real run may show something to fix |
 
@@ -21,7 +21,7 @@ The app says "Mock mode" in its sidebar and in the tour, so nobody mistakes a pl
 
 ## Try it in three minutes
 
-1. Open the live link. The home page is open to anyone: type a picture. If free pictures are switched on it is made there and then, and signing in keeps it. If not, your words come with you through the login.
+1. Open the live link. The home page is open to anyone: type a picture and it is made there and then, twice a day without a login. Signing in keeps it.
 2. Sign in with the login ID and password from my email.
 3. Take the tour. It opens once for a new login and points at each part of the screen. "Take the tour" in the sidebar opens it again.
 4. Send a message in **Guided**. The agent plans, shows the price and stops. Press **Run on fal**.
