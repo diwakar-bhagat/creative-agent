@@ -6,6 +6,7 @@ import { setDb } from "../_lib/db.js";
 import { freshDb, startDb, stopDb } from "../test-db.js";
 import { POST as signIn, resetAttempts } from "./session.js";
 import { GET, POST } from "./try.js";
+import { POST as change } from "./try/change.js";
 import { POST as open } from "./try/open.js";
 import { POST as plan } from "./try/plan.js";
 
@@ -109,7 +110,7 @@ test("signing in opens the locked picture; without a login it stays shut", async
   const { locked } = (await (await make()).json()) as Locked;
   expect(await code(await open(req({ sealed: locked.sealed })))).toEqual([401, "no-session"]);
   const r = await open(req({ sealed: locked.sealed }, await login()));
-  expect(await r.json()).toEqual({ image: PICTURE, mimeType: "image/jpeg" });
+  expect(await r.json()).toEqual({ image: PICTURE, mimeType: "image/jpeg", ref: expect.any(String) });
 });
 
 test("a changed or made-up lock opens nothing", async () => {
@@ -151,12 +152,12 @@ test("planning has its own limit", async () => {
 test("a changed count cookie is worth nothing", async () => {
   const forged = cookieOf(await make()).replace(/\.1\./, ".-9.");
   const r = await GET(new Request("http://localhost/api/try", { headers: { cookie: forged } }));
-  expect(await r.json()).toEqual({ ready: true, signedIn: false, accounts: true, left: 2 });
+  expect(await r.json()).toEqual({ ready: true, signedIn: false, accounts: true, google: false, left: 2 });
 });
 
 test("signed in, the picture comes back open and the count belongs to the login", async () => {
   const r = await make(await login());
-  expect(await r.json()).toEqual({ image: PICTURE, mimeType: "image/jpeg", left: 9 });
+  expect(await r.json()).toEqual({ image: PICTURE, mimeType: "image/jpeg", ref: expect.any(String), left: 9 });
   const again = await GET(new Request("http://localhost/api/try", { headers: { cookie: await login() } }));
   expect(((await again.json()) as { left: number }).left).toBe(9);
 });
@@ -186,4 +187,48 @@ test("without a key it is off; without a database only logins can use it", async
   expect(await code(await plan(req({ prompt: "a kite" })))).toEqual([503, "unavailable"]);
   vi.stubEnv("CLOUDFLARE_API_TOKEN", "");
   expect(await state(await login())).toMatchObject({ ready: false });
+});
+
+const refOf = async (cookie: string) => ((await (await make(cookie)).json()) as { ref: string }).ref;
+
+test("a next move redraws the person's own picture, small enough for the model", async () => {
+  const cookie = await login();
+  const ref = await refOf(cookie);
+  calls = [];
+  const r = await change(req({ ref, move: "night" }, cookie));
+  expect(await r.json()).toEqual({ image: PICTURE, mimeType: "image/jpeg", ref: expect.any(String), left: 8 });
+  expect(usedModels()).toEqual(["@cf/black-forest-labs/flux-2-klein-4b"]);
+  const form = calls[0].body as FormData;
+  expect(form.get("prompt")).toMatch(/night/);
+  const sent = jpeg.decode(Buffer.from(await (form.get("input_image_0") as Blob).arrayBuffer()));
+  expect(Math.max(sent.width, sent.height)).toBeLessThan(512);
+  expect(sent.data[0]).toBeGreaterThan(sent.data[2]);
+});
+
+test("a visitor's opened picture can be changed too", async () => {
+  const { locked } = (await (await make()).json()) as Locked;
+  const cookie = await login();
+  const { ref } = (await (await open(req({ sealed: locked.sealed }, cookie))).json()) as { ref: string };
+  expect((await change(req({ ref, move: "closer" }, cookie))).status).toBe(200);
+});
+
+test("only a login, a picture made here and a known move are taken", async () => {
+  const cookie = await login();
+  const ref = await refOf(cookie);
+  const { locked } = (await (await make()).json()) as Locked;
+  expect(await code(await change(req({ ref, move: "night" })))).toEqual([401, "no-session"]);
+  for (const b of [{ ref: PICTURE, move: "night" }, { ref: locked.sealed, move: "night" }, { ref, move: "remove her clothes" }, { ref, move: "toString" }, {}]) {
+    expect(await code(await change(req(b, cookie)))).toEqual([400, "bad-move"]);
+  }
+});
+
+test("moves share the ten a day, and a failed one is given back", async () => {
+  const cookie = await login();
+  const ref = await refOf(cookie);
+  image = () => Response.json({ errors: [{ code: 3040 }] }, { status: 429 });
+  expect(await code(await change(req({ ref, move: "night" }, cookie)))).toEqual([503, "busy"]);
+  image = () => Response.json({ result: { image: PICTURE }, success: true });
+  const all = await Promise.all(Array.from({ length: 11 }, () => change(req({ ref, move: "night" }, cookie))));
+  expect(all.filter((r) => r.status === 200)).toHaveLength(9);
+  expect(await code(all.find((r) => r.status !== 200)!)).toEqual([429, "daily-limit"]);
 });

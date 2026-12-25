@@ -5,6 +5,8 @@
  */
 import * as account from "./_routes/account.js";
 import * as chat from "./_routes/chats/[id].js";
+import * as google from "./_routes/google.js";
+import * as googleBack from "./_routes/google/callback.js";
 import * as messages from "./_routes/chats/[id]/messages.js";
 import * as chats from "./_routes/chats/index.js";
 import * as polloRuns from "./_routes/pollo/runs.js";
@@ -14,6 +16,7 @@ import * as cancel from "./_routes/responses/[id]/cancel.js";
 import * as stream from "./_routes/responses/[id]/stream.js";
 import * as session from "./_routes/session.js";
 import * as free from "./_routes/try.js";
+import * as freeChange from "./_routes/try/change.js";
 import * as freeOpen from "./_routes/try/open.js";
 import * as freePlan from "./_routes/try/plan.js";
 import * as uploads from "./_routes/uploads.js";
@@ -34,9 +37,12 @@ const ROUTES: [RegExp, Route][] = [
   [/^\/api\/responses\/[^/]+\/answer$/, answer],
   [/^\/api\/responses\/[^/]+\/cancel$/, cancel],
   [/^\/api\/account$/, account],
+  [/^\/api\/google$/, google],
+  [/^\/api\/google\/callback$/, googleBack],
   [/^\/api\/try$/, free],
   [/^\/api\/try\/plan$/, freePlan],
   [/^\/api\/try\/open$/, freeOpen],
+  [/^\/api\/try\/change$/, freeChange],
   [/^\/api\/uploads$/, uploads],
   [/^\/api\/uploads\/mock-put$/, mockPut],
   [/^\/api\/pollo\/runs$/, polloRuns],

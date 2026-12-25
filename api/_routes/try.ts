@@ -4,9 +4,10 @@
  */
 import { json, readSession, readTries, triesCookie, type Session } from "../_lib/auth.js";
 import { dbReady } from "../_lib/db.js";
-import { freeFailure, freeReady, makePicture } from "../_lib/free-picture.js";
+import { freeFailure, freeReady, makePicture, pictureKey } from "../_lib/free-picture.js";
+import { googleReady } from "../_lib/google.js";
 import { body } from "../_lib/http.js";
-import { tinyPreview } from "../_lib/preview.js";
+import { refOf, tinyPreview } from "../_lib/preview.js";
 import { seal, unseal } from "../_lib/seal.js";
 import { addressKey, giveBack, take, used } from "../_lib/usage.js";
 import { FREE_A_DAY, FREE_MODELS, isFreeModel } from "../../src/shared/free-models.js";
@@ -18,10 +19,9 @@ const VISITORS_A_DAY = 60;
 
 /** A visitor needs the database: without accounts they could never open their picture. */
 const isOpen = (s: Session | null) => freeReady() && (Boolean(s) || dbReady());
-const loginKey = (s: Session) => `picture:${s.ownerId}`;
 
 /** With no database, a login's count falls back to the cookie. */
-const madeToday = async (req: Request, s: Session | null) => (s && dbReady() ? used(loginKey(s)) : readTries(req));
+const madeToday = async (req: Request, s: Session | null) => (s && dbReady() ? used(pictureKey(s)) : readTries(req));
 
 export async function GET(req: Request): Promise<Response> {
   const s = readSession(req);
@@ -33,7 +33,7 @@ export async function GET(req: Request): Promise<Response> {
   } catch {
     ready = false;
   }
-  return json({ ready, signedIn: Boolean(s), accounts: dbReady(), left: Math.max(0, allowed - made), ...(process.env.FAL_MODE === "mock" ? { demoChat: true } : {}) });
+  return json({ ready, signedIn: Boolean(s), accounts: dbReady(), google: googleReady(), left: Math.max(0, allowed - made), ...(process.env.FAL_MODE === "mock" ? { demoChat: true } : {}) });
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -46,7 +46,7 @@ export async function POST(req: Request): Promise<Response> {
 
   const allowed: number = s ? FREE_A_DAY.login : FREE_A_DAY.visitor;
   const full = () => json({ code: s ? "daily-limit" : "sign-in" }, s ? 429 : 401);
-  const limits: [string, number][] = !dbReady() ? [] : s ? [[loginKey(s), allowed]] : [[`visitor:${addressKey(req)}`, PER_ADDRESS], ["visitors", VISITORS_A_DAY]];
+  const limits: [string, number][] = !dbReady() ? [] : s ? [[pictureKey(s), allowed]] : [[`visitor:${addressKey(req)}`, PER_ADDRESS], ["visitors", VISITORS_A_DAY]];
   // Counted before the work, so a burst sent at once can't slip past. Given back if nothing is made.
   const taken: string[] = [];
   const undo = () => Promise.all(taken.map(giveBack)).catch(() => {});
@@ -65,7 +65,7 @@ export async function POST(req: Request): Promise<Response> {
     }
     const picture = await makePicture(frame, b.model);
     const left = allowed - made;
-    if (s) return json({ ...picture, left }, 200, dbReady() ? {} : { "set-cookie": triesCookie(made) });
+    if (s) return json({ ...picture, ref: refOf(picture.image), left }, 200, dbReady() ? {} : { "set-cookie": triesCookie(made) });
     const bytes = Buffer.from(picture.image, "base64");
     return json({ locked: { preview: tinyPreview(bytes), sealed: seal("picture", bytes) }, left }, 200, { "set-cookie": triesCookie(made) });
   } catch (e) {

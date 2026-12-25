@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { readKept } from "../landing/kept";
+import { GOOGLE_FAILED } from "../ui/GoogleButton";
 import { headerLink, PageHeader } from "../ui/PageHeader";
 import { LoginForm } from "./LoginForm";
 
@@ -8,12 +9,13 @@ import { LoginForm } from "./LoginForm";
 export function Login() {
   const navigate = useNavigate();
   const [kept] = useState(readKept);
-  const [accounts, setAccounts] = useState(false);
+  const [{ accounts, google }, setOffers] = useState({ accounts: false, google: false });
+  const [params] = useSearchParams();
   useEffect(() => {
     let live = true;
     fetch("/api/try")
       .then((r) => r.json())
-      .then((b: { accounts?: boolean }) => live && setAccounts(b.accounts === true))
+      .then((b: { accounts?: boolean; google?: boolean }) => live && setOffers({ accounts: b.accounts === true, google: b.google === true }))
       .catch(() => {});
     return () => {
       live = false;
@@ -39,7 +41,12 @@ export function Login() {
             {kept?.locked || kept?.image ? "It's waiting in this tab." : "Say what you want in plain words. An agent plans it, shows you the price and makes it."}
           </p>
         </div>
-        <LoginForm accounts={accounts} start="in" autoFocus className="mx-auto w-full max-w-[400px]" onDone={() => navigate(kept?.to ?? "/", { replace: true })} />
+        {params.get("google") === "failed" && (
+          <p role="alert" className="text-center text-[14px] text-danger">
+            {GOOGLE_FAILED}
+          </p>
+        )}
+        <LoginForm accounts={accounts} google={google ? (kept?.to ?? "/") : undefined} start="in" autoFocus className="mx-auto w-full max-w-[400px]" onDone={() => navigate(kept?.to ?? "/", { replace: true })} />
       </main>
     </div>
   );

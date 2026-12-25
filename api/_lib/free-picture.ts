@@ -80,12 +80,16 @@ export async function planPicture(prompt: string): Promise<Plan> {
   return plan;
 }
 
-/** Draws a planned picture. `frame` must come from planPicture, which checked it. */
-export async function makePicture(frame: string, model: FreeModel): Promise<{ image: string; mimeType: string }> {
+/** What a login's pictures are counted under. */
+export const pictureKey = (s: { ownerId: string }) => `picture:${s.ownerId}`;
+
+/** Draws a picture, from another one if `from` is given. The words must be planPicture's, which checked them, or our own. */
+export async function makePicture(frame: string, model: FreeModel, from?: Buffer): Promise<{ image: string; mimeType: string }> {
   const form = new FormData();
   form.append("prompt", frame);
   form.append("width", "1024");
   form.append("height", "768");
+  if (from) form.append("input_image_0", new Blob([new Uint8Array(from)], { type: "image/jpeg" }), "reference.jpg");
   const { image } = await run(FREE_MODELS[model].id, form, 60_000);
   if (!image) throw new FreeError("unavailable");
   return { image, mimeType: mimeOf(image) };

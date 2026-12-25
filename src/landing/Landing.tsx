@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BorderBeam } from "border-beam";
 import { LoginForm } from "../app/LoginForm";
 import { FREE_A_DAY, FREE_MODELS, FREE_PROMPT_MAX, isFreeModel, type FreeModel } from "../shared/free-models";
 import { Button } from "../ui/Button";
+import { GOOGLE_FAILED } from "../ui/GoogleButton";
 import { Modal } from "../ui/Modal";
 import { headerLink, PageHeader } from "../ui/PageHeader";
 import { Segmented } from "../ui/Segmented";
@@ -30,8 +31,8 @@ const ERRORS: Record<string, string> = {
 const FAILED = "Unable to make the picture. Your prompt is still here, so try again.";
 const OFFLINE = "You seem to be offline. Try again.";
 
-type Info = { ready: boolean; signedIn: boolean; accounts?: boolean; /** The chat replays examples and makes nothing. */ demoChat?: boolean; left: number };
-type Reply = { code?: string; image?: string; mimeType?: string; left?: number; locked?: { preview: string; sealed: string } };
+type Info = { ready: boolean; signedIn: boolean; accounts?: boolean; google?: boolean; /** The chat replays examples and makes nothing. */ demoChat?: boolean; left: number };
+type Reply = { code?: string; image?: string; mimeType?: string; ref?: string; left?: number; locked?: { preview: string; sealed: string } };
 type Planned = { title: string; video: boolean; steps: string[]; ticket: string };
 
 const stillness = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -58,7 +59,8 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
   const [opening, setOpening] = useState(false);
   const [piece, setPiece] = useState<Piece | null>(null);
   const [popup, setPopup] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [error, setError] = useState<string | null>(params.get("google") === "failed" ? GOOGLE_FAILED : null);
 
   // The picture in front finishes the headline and colours the light.
   const [still] = useState(stillness);
@@ -76,6 +78,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
+    if (params.has("google")) setParams({}, { replace: true });
     const kept = readKept();
     if (kept) {
       setText(kept.prompt);
@@ -87,6 +90,11 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
       if (!alive.current) return;
       setInfo(i);
       if (i.signedIn && kept?.locked) void unlock({ prompt: kept.prompt, plan: kept.locked, locked: kept.locked });
+      else if (i.signedIn && readKept()?.go) {
+        const { prompt, model } = readKept()!;
+        clearKept();
+        void make(i, prompt, model);
+      }
     });
     return () => {
       alive.current = false;
@@ -125,7 +133,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
       if (!alive.current) return;
       if (r.ok && b.image) {
         clearKept();
-        setPiece({ ...p, url: `data:${b.mimeType ?? "image/jpeg"};base64,${b.image}` });
+        setPiece({ ...p, url: `data:${b.mimeType ?? "image/jpeg"};base64,${b.image}`, ref: b.ref });
       } else if (b.code === "bad-lock") {
         clearKept();
         setPiece(null);
@@ -139,13 +147,13 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
     }
   }
 
-  async function make(as = info) {
+  async function make(as = info, prompt = text.trim(), chosen: FreeModel = model) {
     if (!prompt || busy || !as) return;
     if (!as.signedIn && !as.ready) {
-      keep({ prompt, model });
+      keep({ prompt, model: chosen });
       return navigate("/login");
     }
-    if (!as.signedIn && (as.left <= 0 || FREE_MODELS[model].needsLogin)) return setPopup(true);
+    if (!as.signedIn && (as.left <= 0 || FREE_MODELS[chosen].needsLogin)) return setPopup(true);
     if (!as.ready) {
       keep({ prompt });
       return enter();
@@ -165,16 +173,16 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
       if (!planned.ok || !plan.ticket) return fail(plan.code);
       const known = { title: plan.title ?? "", video: plan.video === true, steps: plan.steps ?? [] };
       setPiece({ prompt, plan: known });
-      const r = await post("/api/try", { ticket: plan.ticket, model });
+      const r = await post("/api/try", { ticket: plan.ticket, model: chosen });
       const b = (await r.json().catch(() => ({}))) as Reply;
       if (!alive.current) return;
       if (r.ok && b.locked) {
-        const locked = { ...b.locked, ...known, model };
-        keep({ prompt, model, to: "/try", locked });
+        const locked = { ...b.locked, ...known, model: chosen };
+        keep({ prompt, model: chosen, to: "/try", locked });
         setPiece({ prompt, plan: known, locked });
       } else if (r.ok && b.image) {
         clearKept();
-        setPiece({ prompt, plan: known, url: `data:${b.mimeType ?? "image/jpeg"};base64,${b.image}` });
+        setPiece({ prompt, plan: known, url: `data:${b.mimeType ?? "image/jpeg"};base64,${b.image}`, ref: b.ref });
       } else return fail(b.code);
       setInfo({ ...as, left: b.left ?? 0 });
     } catch {
@@ -257,9 +265,12 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
                 busy={busy}
                 opening={opening}
                 demoChat={info?.demoChat ?? false}
+                left={info?.left ?? 0}
+                // Several can finish out of order; the lowest count is the latest.
+                onLeft={(left) => setInfo((i) => i && { ...i, left: Math.min(i.left, left) })}
                 onSee={() => (signedIn ? void unlock(piece) : setPopup(true))}
-                onChat={() => {
-                  keep({ prompt: piece.prompt, image: piece.url });
+                onChat={(image) => {
+                  keep({ prompt: piece.prompt, image });
                   enter();
                 }}
               />
@@ -364,7 +375,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
 
       <Modal open={popup} onClose={() => setPopup(false)} title={popupTitle} className="stage-popup">
         {waiting && piece?.locked && (
-          <div aria-hidden className="relative flex h-36 items-end overflow-hidden p-5">
+          <div aria-hidden className="relative flex h-52 items-end overflow-hidden p-5">
             {piece.locked.preview && <img src={piece.locked.preview} alt="" className="frame-blur" />}
             <div className="absolute inset-0 bg-linear-to-t from-black/75 to-black/10" />
             <p className="relative line-clamp-2 text-[20px] leading-6 font-medium text-white wrap-anywhere">{piece.plan?.title}</p>
@@ -375,11 +386,18 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
             <p aria-hidden className="type-title">
               {popupTitle}
             </p>
-            <p className="text-[14px] text-muted">
-              {waiting ? "A free login lets you see it in full, save it or change it." : `A free login gives you ${FREE_A_DAY.login} pictures a day.`}
+            <p className="text-[14px] text-muted text-balance">
+              {waiting ? "Sign in free to see it in full, change it and save it." : `A free login gives you ${FREE_A_DAY.login} pictures a day.`}
             </p>
           </div>
-          <LoginForm accounts={accounts} start="new" autoFocus={hasMouse()} then={waiting ? " and see it" : ""} onDone={() => void signedInNow()} />
+          <LoginForm
+            accounts={accounts}
+            google={info?.google ? "/try" : undefined}
+            fold
+            onLeave={() => !waiting && keep({ prompt, model, to: "/try", go: true })}
+            start="new"
+            autoFocus={hasMouse()}
+            then={waiting ? " and see it" : ""} onDone={() => void signedInNow()} />
           <Button tone="plain" onClick={() => setPopup(false)}>
             Not now
           </Button>

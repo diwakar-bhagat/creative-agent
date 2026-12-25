@@ -36,6 +36,7 @@ The app says "Mock mode" in its sidebar and in the tour, so nobody mistakes a pl
 | Goal in, image or video out | Plan, progress card, then the result in the same place | [`snapshot.ts`](src/shared/snapshot.ts) |
 | Attachments | Files, drag and drop, or a pasted link. Files go straight to fal storage. In mock mode the file stays in your browser and nothing reads it | [`upload.ts`](src/chat/upload.ts), [`uploads.ts`](api/_routes/uploads.ts) |
 | Saved chats you can reopen | A list per login, and a saved copy that opens even if the server has lost the chat | [`history.ts`](src/chat/history.ts), [`saved.ts`](src/chat/saved.ts) |
+| Google sign-in | One button once its keys are set, hidden until then. Authorization code with PKCE; asks only for the email address and stores nothing from Google | [`google.ts`](api/_lib/google.ts), [`callback.ts`](api/_routes/google/callback.ts) |
 | Login ID and password | Create an account, or use one I added. Salted scrypt hashes, a signed HttpOnly cookie, sign out, a limit on wrong tries | [`auth.ts`](api/_lib/auth.ts), [`session.ts`](api/_routes/session.ts) |
 
 Beyond the brief: a home page where anyone can try a picture before signing in, with a switch
@@ -79,7 +80,8 @@ Follow one message through the code:
 - **No real generation yet.** See the table at the top. The shapes of a live guided run (price, model per step, a rejected plan) are unverified, and so are uploads to fal storage from the browser.
 - **History stays in one browser.** Sign in on another device and the list is empty. Up to 30 chats keep a saved copy. Links to fal's media can expire, and the card then says so.
 - **Limits are light.** Free pictures and sign-ups are counted in the database. The chat's run count lives in the signed cookie, so replaying an old cookie resets it. Wrong password tries are counted in the server's memory, so a fresh server starts from zero. The cost cap is the real ceiling.
-- **A forgotten password can't be reset.** Accounts have no email yet. The sign-up form says so.
+- **A forgotten password can't be reset.** Accounts made with a login ID have no email. Google sign-in avoids the problem.
+- **Next moves are not judged yet.** Changing a free picture (night, closer, three more) is built and tested with stand-in answers. I haven't seen how well the free model does it.
 - **New accounts can't start paid runs.** While runs cost real money, only logins I add can start one.
 - **Signing out ends the session in that browser only.** A copy of the cookie taken earlier works until 30 days after sign-in, or until the password changes or the login is removed.
 - **Anyone using the same browser profile can read its saved chats** with developer tools, even after you sign out.
@@ -104,7 +106,7 @@ npm run dev                       # http://localhost:5173
 ```
 
 ```bash
-npm test             # 282 tests
+npm test             # 303 tests
 npm run build        # type check, client build, and a check that the server loads the way Vercel runs it
 npm run check-key    # free: can FAL_KEY reach the Agent API?
 ```
@@ -116,6 +118,7 @@ npm run check-key    # free: can FAL_KEY reach the Agent API?
 | `POLLO_API_KEY` | Pollo key. Server only, unused in mock mode |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Free pictures from FLUX.2 on Workers AI. Server only. Leave empty to switch them off. Keep the Cloudflare account on its free plan, so runs past the daily allowance fail instead of costing money |
 | `DATABASE_URL` | Neon Postgres, for accounts and daily limits. The tables are made on first use. Leave empty to switch sign-up and visitors' free pictures off |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google". Create a web client in Google Cloud with the redirect address `https://<your site>/api/google/callback`. Leave empty to hide the button |
 | `LOGINS` | `id:salt:hash` entries, separated by commas. `npm run add-login` writes them. Never a password |
 | `SESSION_SECRET` | 32 or more random characters: `openssl rand -hex 32`. Changing it signs everyone out and closes their old chats |
 

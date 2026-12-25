@@ -18,7 +18,7 @@ export type Session = {
   since: number;
   /** Tied to the password: changing it ends every session that used the old one. */
   proof: string;
-  /** They signed up themselves. Nothing changes such a password yet, so the signature is enough. */
+  /** They signed up themselves, with a password or Google. Nothing changes such a password yet, so the signature is enough. */
   made?: true;
   day: string;
   runs: number;
@@ -69,6 +69,13 @@ export function startSession(login: string, before: Session | null = null, made 
       : // The prefix keeps a sign-up apart from an added login of the same name.
         { login, ownerId: ownerIdFor(made ? `made:${login}` : login), day: today(), runs: 0, since: 0, proof: "", ...(made ? { made } : {}) };
   return { ...kept, since: Date.now(), proof: made ? "" : (proofFor(login) ?? "") };
+}
+
+/** A session for someone Google vouched for. Their owner ID comes from Google's lasting ID, not the email. */
+export function startGoogleSession(sub: string, email: string, before: Session | null): Session {
+  const ownerId = ownerIdFor(`google:${sub}`);
+  const { signedOut: _, ...kept }: Session = before?.ownerId === ownerId ? before : { login: email, ownerId, day: today(), runs: 0, since: 0, proof: "", made: true };
+  return { ...kept, login: email, since: Date.now() };
 }
 
 /** The cookie's session if it is still good: signed in, with a login that still exists. */
@@ -206,7 +213,7 @@ export function json(body: unknown, status = 200, headers: Record<string, string
   });
 }
 
-function readCookie(header: string | null, name: string): string | null {
+export function readCookie(header: string | null, name: string): string | null {
   if (!header) return null;
   for (const part of header.split(";")) {
     const i = part.indexOf("=");

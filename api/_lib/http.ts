@@ -17,6 +17,19 @@ export async function body<T>(req: Request): Promise<Partial<T>> {
   }
 }
 
+/** Holds a Google sign-in in progress. */
+export const TRIP = "ca_google";
+export function tripCookie(value: string): string {
+  const secure = process.env.VERCEL_ENV || process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${TRIP}=${value}; Path=/api/google; HttpOnly; SameSite=Lax; Max-Age=${value ? 600 : 0}${secure}`;
+}
+
+export function goTo(location: string, cookies: string[] = []): Response {
+  const headers = new Headers({ location, "cache-control": "no-store" });
+  for (const c of cookies) headers.append("set-cookie", c);
+  return new Response(null, { status: 302, headers });
+}
+
 export const notFound = () => json({ code: "not-found" }, 404);
 
 /** Session plus a valid chat token for this owner, or the error Response to return. */

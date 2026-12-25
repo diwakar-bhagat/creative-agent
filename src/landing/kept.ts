@@ -4,7 +4,7 @@ import type { FreeModel } from "../shared/free-models";
 /** A picture made before signing in: a tiny preview, and a copy only the server can open. */
 export type Locked = { preview: string; sealed: string; title: string; video: boolean; steps: string[]; model: FreeModel };
 
-export type Kept = { prompt: string; image?: string; model?: FreeModel; locked?: Locked; /** Where to go after signing in. */ to?: "/try" };
+export type Kept = { prompt: string; image?: string; model?: FreeModel; locked?: Locked; /** Where to go after signing in. */ to?: "/try"; /** They already asked for it: make it as soon as they are signed in. */ go?: true };
 
 const KEY = "ca_kept_v1";
 let memory: Kept | null = null;

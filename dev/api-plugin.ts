@@ -50,7 +50,9 @@ async function handle(server: ViteDevServer, file: string, req: IncomingMessage,
   });
   const out = await fn(request);
   res.statusCode = out.status;
-  out.headers.forEach((v, k) => res.setHeader(k, v));
+  out.headers.forEach((v, k) => k !== "set-cookie" && res.setHeader(k, v));
+  const cookies = out.headers.getSetCookie();
+  if (cookies.length) res.setHeader("set-cookie", cookies);
   if (!out.body) return res.end();
   const reader = out.body.getReader();
   ac.signal.addEventListener("abort", () => reader.cancel().catch(() => {}));

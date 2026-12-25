@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { PASSWORD_MAX, PASSWORD_MIN, validLogin } from "../shared/account-rules";
 import { Button } from "../ui/Button";
+import { GoogleButton } from "../ui/GoogleButton";
 import { Segmented } from "../ui/Segmented";
 
 const WRONG = "Something went wrong on our side. Try again.";
@@ -26,6 +27,12 @@ type Props = {
   /** Whether this site lets people sign up. */
   accounts: boolean;
   start: Mode;
+  /** Offer Google, and the page to return to. Off when the site has no Google keys. */
+  google?: string;
+  /** With Google on offer, keep the login ID form behind a link. */
+  fold?: boolean;
+  /** Just before the page leaves for Google. */
+  onLeave?: () => void;
   /** Added to the button: "Sign in and see it". */
   then?: string;
   autoFocus?: boolean;
@@ -34,13 +41,14 @@ type Props = {
 };
 
 /** Login ID and password: sign in, or create an account. Used on the login page and in the home page's popup. */
-export function LoginForm({ accounts, start, then = "", autoFocus, className = "", onDone }: Props) {
+export function LoginForm({ accounts, start, google, fold = false, onLeave, then = "", autoFocus, className = "", onDone }: Props) {
   const id = useId();
   const [chosen, setChosen] = useState<Mode>(start);
   const mode: Mode = accounts ? chosen : "in";
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
+  const [unfolded, setUnfolded] = useState(false);
   const [error, setError] = useState<{ text: string; on: "login" | "password" | "both" } | null>(null);
   const [busy, setBusy] = useState(false);
   const loginBox = useRef<HTMLInputElement>(null);
@@ -80,8 +88,27 @@ export function LoginForm({ accounts, start, then = "", autoFocus, className = "
     error && (error.on === box || error.on === "both") ? ({ "aria-invalid": true, "aria-describedby": `${id}-error` } as const) : {};
   const label = mode === "in" ? (busy ? "Signing in…" : "Sign in") : busy ? "Creating account…" : "Create account";
 
+  const viaGoogle = google && <GoogleButton to={google} onClick={onLeave} autoFocus={fold} />;
+  if (viaGoogle && fold && !unfolded) {
+    return (
+      <div className={`flex flex-col gap-2 ${className}`}>
+        {viaGoogle}
+        <Button tone="plain" onClick={() => setUnfolded(true)}>
+          Use a login ID instead
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={submit} noValidate className={`flex flex-col gap-4 ${className}`}>
+    <div className={`flex flex-col gap-5 ${className}`}>
+    {viaGoogle && !fold && (
+      <>
+        {viaGoogle}
+        <p className="text-center text-[13px] text-muted">or use a login ID</p>
+      </>
+    )}
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       {accounts && (
         <Segmented
           label="New here or not"
@@ -112,7 +139,7 @@ export function LoginForm({ accounts, start, then = "", autoFocus, className = "
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}
-            autoFocus={autoFocus}
+            autoFocus={autoFocus || unfolded}
             maxLength={100}
             className={field}
             {...invalid("login")}
@@ -142,7 +169,7 @@ export function LoginForm({ accounts, start, then = "", autoFocus, className = "
             {show ? "Hide" : "Show"}
           </Button>
         </div>
-        {mode === "new" && <p className="px-1 text-[13px] text-muted">At least {PASSWORD_MIN} characters. There's no email reset, so save it somewhere safe.</p>}
+        {mode === "new" && <p className="px-1 text-[13px] text-muted">At least {PASSWORD_MIN} characters. Keep it somewhere safe.</p>}
       </div>
       {error && (
         <p id={`${id}-error`} role="alert" className="px-1 text-[14px] text-danger">
@@ -154,5 +181,6 @@ export function LoginForm({ accounts, start, then = "", autoFocus, className = "
         {!busy && then}
       </Button>
     </form>
+    </div>
   );
 }
