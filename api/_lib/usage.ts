@@ -26,5 +26,8 @@ export async function used(key: string): Promise<number> {
 export function addressKey(req: Request): string {
   // Vercel sets this header itself, so a visitor can't choose it there.
   const address = req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "";
-  return createHmac("sha256", process.env.SESSION_SECRET ?? "").update(`address:${address}`).digest("base64url").slice(0, 22);
+  return hashKey(`address:${address}`);
 }
+
+/** Tells two values apart in the counts without storing either. */
+export const hashKey = (value: string) => createHmac("sha256", process.env.SESSION_SECRET ?? "").update(value).digest("base64url").slice(0, 22);

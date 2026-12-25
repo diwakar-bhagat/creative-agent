@@ -11,6 +11,7 @@ import * as messages from "./_routes/chats/[id]/messages.js";
 import * as chats from "./_routes/chats/index.js";
 import * as polloRuns from "./_routes/pollo/runs.js";
 import * as polloTask from "./_routes/pollo/tasks/[id].js";
+import * as reset from "./_routes/reset.js";
 import * as answer from "./_routes/responses/[id]/answer.js";
 import * as cancel from "./_routes/responses/[id]/cancel.js";
 import * as stream from "./_routes/responses/[id]/stream.js";
@@ -37,6 +38,7 @@ const ROUTES: [RegExp, Route][] = [
   [/^\/api\/responses\/[^/]+\/answer$/, answer],
   [/^\/api\/responses\/[^/]+\/cancel$/, cancel],
   [/^\/api\/account$/, account],
+  [/^\/api\/reset$/, reset],
   [/^\/api\/google$/, google],
   [/^\/api\/google\/callback$/, googleBack],
   [/^\/api\/try$/, free],

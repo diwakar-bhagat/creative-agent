@@ -24,6 +24,13 @@ export function tripCookie(value: string): string {
   return `${TRIP}=${value}; Path=/api/google; HttpOnly; SameSite=Lax; Max-Age=${value ? 600 : 0}${secure}`;
 }
 
+/** This site as a browser names it: https, except on this computer. */
+export function siteOrigin(req: Request): string {
+  const u = new URL(req.url);
+  const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
+  return `${local ? "http" : "https"}://${u.host}`;
+}
+
 export function goTo(location: string, cookies: string[] = []): Response {
   const headers = new Headers({ location, "cache-control": "no-store" });
   for (const c of cookies) headers.append("set-cookie", c);

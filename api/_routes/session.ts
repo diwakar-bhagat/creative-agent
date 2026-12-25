@@ -1,6 +1,8 @@
-import { checkLogin, json, readCookieSession, readSession, sessionCookie, startSession } from "../_lib/auth.js";
+import { checkLogin, json, readCookieSession, readSession, sessionCookie, startSession, startVouchedSession, type Session } from "../_lib/auth.js";
 import { freeReady } from "../_lib/free-picture.js";
 import { body } from "../_lib/http.js";
+import { emailReady, emailSignIn } from "../_lib/neon-auth.js";
+import { validEmail } from "../../src/shared/account-rules.js";
 
 const MAX_TRIES = 10;
 /** Across every login ID one address tries. */
@@ -15,7 +17,7 @@ export function resetAttempts(): void {
   tries.clear();
 }
 
-/** Sign in with a login ID and password. Signing back in keeps the day's run count. */
+/** Sign in with a login ID or an email, and a password. Signing back in keeps the day's run count. */
 export async function POST(req: Request): Promise<Response> {
   const { login, password } = await body<{ login: string; password: string }>(req);
   if (typeof login !== "string" || typeof password !== "string" || login.length > 100 || password.length > 200) {
@@ -29,17 +31,25 @@ export async function POST(req: Request): Promise<Response> {
   count(mine);
   count(address);
 
-  let who: Awaited<ReturnType<typeof checkLogin>>;
+  const before = readCookieSession(req);
+  const email = login.trim().toLowerCase();
+  let next: Session | null = null;
   try {
-    who = await checkLogin(login, password);
+    // Our own logins first, so they never depend on Neon Auth.
+    const who = await checkLogin(login, password);
+    if (who) next = startSession(who.id, before, who.made);
+    else if (emailReady() && validEmail(email)) {
+      const user = await emailSignIn(req, email, password);
+      if (user) next = startVouchedSession("neon", user.id, user.email, before);
+    }
   } catch (e) {
-    console.error("sign-in: database", (e as Error).message);
+    console.error("sign-in", (e as Error).message);
     return json({ code: "unavailable" }, 503);
   }
-  if (!who) return json({ code: "bad-login" }, 401);
+  if (!next) return json({ code: "bad-login" }, 401);
   tries.delete(mine);
   tries.delete(address);
-  return new Response(null, { status: 204, headers: { "set-cookie": sessionCookie(startSession(who.id, readCookieSession(req), who.made)) } });
+  return new Response(null, { status: 204, headers: { "set-cookie": sessionCookie(next) } });
 }
 
 function triesOf(key: string): number {

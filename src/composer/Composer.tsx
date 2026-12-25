@@ -6,6 +6,7 @@ import { UploadError, uploadFile } from "../chat/upload";
 import type { ChatStatus } from "../chat/useChat";
 import { AttachmentChip, type Pending } from "./AttachmentChip";
 import { Segmented } from "../ui/Segmented";
+import { SendIcon } from "../ui/SendIcon";
 
 /** Auto runs at once; Guided stops at a shot card with the price before anything is made. */
 export type Mode = "auto" | "guided";
@@ -268,9 +269,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer({ st
         >
           <span className="t-icon-swap" data-state={running ? "b" : "a"} aria-hidden>
             <span className="t-icon" data-icon="a">
-              <svg width="16" height="16" viewBox="0 0 16 16">
-                <path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <SendIcon />
             </span>
             <span className="t-icon" data-icon="b">
               <svg width="16" height="16" viewBox="0 0 16 16">

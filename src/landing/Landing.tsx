@@ -8,6 +8,8 @@ import { GOOGLE_FAILED } from "../ui/GoogleButton";
 import { Modal } from "../ui/Modal";
 import { headerLink, PageHeader } from "../ui/PageHeader";
 import { Segmented } from "../ui/Segmented";
+import { SendIcon } from "../ui/SendIcon";
+import { useBuildUp } from "../ui/useBuildUp";
 import { Gallery } from "./Gallery";
 import { SHOTS, type Shot } from "./shots";
 import { clearKept, keep, readKept } from "./kept";
@@ -31,7 +33,7 @@ const ERRORS: Record<string, string> = {
 const FAILED = "Unable to make the picture. Your prompt is still here, so try again.";
 const OFFLINE = "You seem to be offline. Try again.";
 
-type Info = { ready: boolean; signedIn: boolean; accounts?: boolean; google?: boolean; /** The chat replays examples and makes nothing. */ demoChat?: boolean; left: number };
+type Info = { ready: boolean; signedIn: boolean; accounts?: boolean; google?: boolean; email?: boolean; /** The chat replays examples and makes nothing. */ demoChat?: boolean; left: number };
 type Reply = { code?: string; image?: string; mimeType?: string; ref?: string; left?: number; locked?: { preview: string; sealed: string } };
 type Planned = { title: string; video: boolean; steps: string[]; ticket: string };
 
@@ -52,6 +54,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
   const navigate = useNavigate();
   const box = useRef<HTMLTextAreaElement>(null);
   const result = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   const [info, setInfo] = useState<Info | null>(null);
   const [text, setText] = useState("");
   const [model, setModel] = useState<FreeModel>("fast");
@@ -66,6 +69,9 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
   /** The picture being pointed at, and the one whose colours the light has. */
   const [front, setFront] = useState<number | null>(null);
   const [lit, setLit] = useState(0);
+
+  // The same drawing-in, in dotted grid lines, as the chat's own box. Once a tab, and never over work in progress.
+  useBuildUp(card, !piece && !readKept(), { variant: "generation", onceKey: "built-up-home" });
 
   const alive = useRef(true);
   useEffect(() => {
@@ -279,8 +285,9 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
           )}
 
           <div className="relative w-full max-w-[560px]">
-            <div aria-hidden className="glow" data-busy={busy || undefined} />
-            <BorderBeam active={busy && !still} colorVariant="colorful" theme="dark" className="rounded-[20px]">
+            <div aria-hidden className="glow" data-on={busy || front !== null || undefined} />
+            <div ref={card}>
+            <BorderBeam active={!still} colorVariant="colorful" theme="dark" strength={busy ? 1 : 0.7} className="rounded-[20px]">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -295,7 +302,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
                 <textarea
                   id="try"
                   ref={box}
-                  rows={piece ? 2 : 3}
+                  rows={2}
                   value={text}
                   maxLength={FREE_PROMPT_MAX}
                   placeholder="A pen on a messy desk, soft morning light"
@@ -311,18 +318,19 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {ready ? <Segmented label="Free model" options={MODELS} value={model} onChange={setModel} disabled={busy} /> : <span />}
                   {/* While it works the button keeps keyboard focus, so it is only marked as disabled. */}
-                  <Button
+                  <button
                     type="submit"
-                    tone="primary"
+                    aria-label={action}
                     aria-disabled={busy || undefined}
-                    className="lit aria-disabled:opacity-35"
+                    className="press lit inline-flex size-11 items-center justify-center rounded-full bg-accent text-on-accent disabled:bg-white/5 disabled:text-muted disabled:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1)] aria-disabled:opacity-35 sm:size-9"
                     disabled={!prompt || !info || (ready && signedIn && info.left <= 0)}
                   >
-                    {action}
-                  </Button>
+                    <SendIcon />
+                  </button>
                 </div>
               </form>
             </BorderBeam>
+            </div>
             {error ? (
               <p role="alert" className="relative mt-3 px-2 text-center text-[14px] text-danger">
                 {error}
@@ -373,6 +381,7 @@ export function Landing({ onEnter }: { onEnter?: () => void }) {
           </div>
           <LoginForm
             accounts={accounts}
+            email={info?.email}
             google={info?.google ? "/try" : undefined}
             fold
             onLeave={() => !waiting && keep({ prompt, model, to: "/try", go: true })}

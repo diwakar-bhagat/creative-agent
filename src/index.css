@@ -338,21 +338,21 @@ html:has(.stage) {
   gap: 48px;
 }
 
-/* The light. Two soft pools of the picture's own colours, brighter while something is being made. */
+/* The light. Two soft pools of a picture's own colours, while one is pointed at or being made. */
 .glow {
   position: absolute;
   inset: -130px -220px;
   z-index: -1;
   pointer-events: none;
-  opacity: 0.6;
+  opacity: 0;
   background:
     radial-gradient(38% 46% at 34% 50%, var(--l1), transparent 72%),
     radial-gradient(38% 46% at 68% 54%, var(--l2), transparent 72%);
   filter: blur(36px);
-  transition: opacity 600ms ease;
+  transition: opacity 280ms ease;
 }
-.glow[data-busy] {
-  opacity: 0.85;
+.glow[data-on] {
+  opacity: 0.7;
 }
 
 /* Buttons that catch the light when pointed at. */

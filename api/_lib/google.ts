@@ -3,6 +3,7 @@
  * GOOGLE_CLIENT_SECRET. Asks only for the email address and keeps nothing from Google.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { siteOrigin } from "./http.js";
 
 export const googleReady = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
@@ -14,11 +15,7 @@ const random = () => randomBytes(32).toString("base64url");
 export const newTrip = (to: string): Trip => ({ state: random(), nonce: random(), verifier: random(), to });
 
 /** Must match an address registered with Google exactly. */
-export function redirectUri(req: Request): string {
-  const u = new URL(req.url);
-  const local = u.hostname === "localhost" || u.hostname === "127.0.0.1";
-  return `${local ? "http" : "https"}://${u.host}/api/google/callback`;
-}
+export const redirectUri = (req: Request) => `${siteOrigin(req)}/api/google/callback`;
 
 export function googleUrl(req: Request, t: Trip): string {
   const q = new URLSearchParams({

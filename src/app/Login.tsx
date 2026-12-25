@@ -9,13 +9,13 @@ import { LoginForm } from "./LoginForm";
 export function Login() {
   const navigate = useNavigate();
   const [kept] = useState(readKept);
-  const [{ accounts, google }, setOffers] = useState({ accounts: false, google: false });
+  const [{ accounts, google, email }, setOffers] = useState({ accounts: false, google: false, email: false });
   const [params] = useSearchParams();
   useEffect(() => {
     let live = true;
     fetch("/api/try")
       .then((r) => r.json())
-      .then((b: { accounts?: boolean; google?: boolean }) => live && setOffers({ accounts: b.accounts === true, google: b.google === true }))
+      .then((b: { accounts?: boolean; google?: boolean; email?: boolean }) => live && setOffers({ accounts: b.accounts === true, google: b.google === true, email: b.email === true }))
       .catch(() => {});
     return () => {
       live = false;
@@ -46,7 +46,7 @@ export function Login() {
             {GOOGLE_FAILED}
           </p>
         )}
-        <LoginForm accounts={accounts} google={google ? (kept?.to ?? "/") : undefined} start="in" autoFocus className="mx-auto w-full max-w-[400px]" onDone={() => navigate(kept?.to ?? "/", { replace: true })} />
+        <LoginForm accounts={accounts} email={email} google={google ? (kept?.to ?? "/") : undefined} start="in" autoFocus className="mx-auto w-full max-w-[400px]" onDone={() => navigate(kept?.to ?? "/", { replace: true })} />
       </main>
     </div>
   );

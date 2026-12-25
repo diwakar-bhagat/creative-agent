@@ -1,5 +1,5 @@
 /** Step two of Google sign-in: check the answer belongs to this browser, then start the session. */
-import { readCookie, readCookieSession, sessionCookie, startGoogleSession } from "../../_lib/auth.js";
+import { readCookie, readCookieSession, sessionCookie, startVouchedSession } from "../../_lib/auth.js";
 import { googleReady, whoFromGoogle, type Trip } from "../../_lib/google.js";
 import { goTo, TRIP, tripCookie } from "../../_lib/http.js";
 import { unseal } from "../../_lib/seal.js";
@@ -16,7 +16,7 @@ export async function GET(req: Request): Promise<Response> {
   if (!code) return failed();
   try {
     const { sub, email } = await whoFromGoogle(req, code, trip);
-    return goTo(trip.to, [done, sessionCookie(startGoogleSession(sub, email, readCookieSession(req)))]);
+    return goTo(trip.to, [done, sessionCookie(startVouchedSession("google", sub, email, readCookieSession(req)))]);
   } catch (e) {
     console.error("google sign-in", (e as Error).message);
     return failed();

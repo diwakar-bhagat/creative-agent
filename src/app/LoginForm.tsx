@@ -1,8 +1,9 @@
 import { useId, useRef, useState } from "react";
-import { PASSWORD_MAX, PASSWORD_MIN, validLogin } from "../shared/account-rules";
+import { EMAIL_PASSWORD_MAX, PASSWORD_MAX, PASSWORD_MIN, validEmail, validLogin } from "../shared/account-rules";
 import { Button } from "../ui/Button";
 import { GoogleButton } from "../ui/GoogleButton";
 import { Segmented } from "../ui/Segmented";
+import { ResetPassword } from "./ResetPassword";
 
 const WRONG = "Something went wrong on our side. Try again.";
 const SIGN_IN_ERRORS: Record<number, string> = {
@@ -11,10 +12,13 @@ const SIGN_IN_ERRORS: Record<number, string> = {
   503: "Unable to check that login right now. Try again in a moment.",
 };
 const BAD_ID = "Use 3 to 30 letters, numbers, dots or dashes for your login ID.";
+const BAD_EMAIL = "Check the email. It should look like name@example.com.";
 const SHORT = `Use at least ${PASSWORD_MIN} characters for your password.`;
 const CREATE_ERRORS: Record<string, string> = {
   "bad-id": BAD_ID,
   "short-password": SHORT,
+  "bad-email": BAD_EMAIL,
+  "long-password": `Use ${EMAIL_PASSWORD_MAX} characters or fewer for your password.`,
   taken: "That login ID is taken. Try another.",
   "too-many": "Too many new accounts from this connection today. Sign in, or try again tomorrow.",
   unavailable: "Unable to create accounts right now. Try again in a moment.",
@@ -26,6 +30,8 @@ type Mode = "new" | "in";
 type Props = {
   /** Whether this site lets people sign up. */
   accounts: boolean;
+  /** Whether an email works too. Only those accounts can reset a password. */
+  email?: boolean;
   start: Mode;
   /** Offer Google, and the page to return to. Off when the site has no Google keys. */
   google?: string;
@@ -40,8 +46,8 @@ type Props = {
   onDone: () => void;
 };
 
-/** Login ID and password: sign in, or create an account. Used on the login page and in the home page's popup. */
-export function LoginForm({ accounts, start, google, fold = false, onLeave, then = "", autoFocus, className = "", onDone }: Props) {
+/** Login ID or email, and password: sign in, or create an account. Used on the login page and in the home page's popup. */
+export function LoginForm({ accounts, email = false, start, google, fold = false, onLeave, then = "", autoFocus, className = "", onDone }: Props) {
   const id = useId();
   const [chosen, setChosen] = useState<Mode>(start);
   const mode: Mode = accounts ? chosen : "in";
@@ -49,8 +55,10 @@ export function LoginForm({ accounts, start, google, fold = false, onLeave, then
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [unfolded, setUnfolded] = useState(false);
-  const [error, setError] = useState<{ text: string; on: "login" | "password" | "both" } | null>(null);
+  const [error, setError] = useState<{ text: string; on: "login" | "password" | "both" | "none" } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const name = email ? "login ID or email" : "login ID";
   const loginBox = useRef<HTMLInputElement>(null);
   const passwordBox = useRef<HTMLInputElement>(null);
 
@@ -62,8 +70,10 @@ export function LoginForm({ accounts, start, google, fold = false, onLeave, then
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!login.trim() || !password) return fail(mode === "in" ? "Enter your login ID and password." : "Choose a login ID and a password.", login.trim() ? "password" : "login");
-    if (mode === "new" && !validLogin(login.trim().toLowerCase())) return fail(BAD_ID, "login");
+    if (!login.trim() || !password) return fail(mode === "in" ? `Enter your ${name} and password.` : `Choose a ${name} and a password.`, login.trim() ? "password" : "login");
+    const viaEmail = email && login.includes("@");
+    if (mode === "new" && viaEmail && !validEmail(login.trim())) return fail(BAD_EMAIL, "login");
+    if (mode === "new" && !viaEmail && !validLogin(login.trim().toLowerCase())) return fail(BAD_ID, "login");
     if (mode === "new" && password.length < PASSWORD_MIN) return fail(SHORT, "password");
     setBusy(true);
     setError(null);
@@ -74,9 +84,10 @@ export function LoginForm({ accounts, start, google, fold = false, onLeave, then
         body: JSON.stringify({ login, password }),
       });
       if (r.ok) return onDone();
-      if (mode === "in") return fail(SIGN_IN_ERRORS[r.status] ?? WRONG);
+      if (mode === "in") return fail(viaEmail && r.status === 401 ? "That email and password don't match. Check both and try again." : (SIGN_IN_ERRORS[r.status] ?? WRONG));
       const { code = "" } = (await r.json().catch(() => ({}))) as { code?: string };
-      fail(CREATE_ERRORS[code] ?? WRONG, code === "short-password" ? "password" : code === "taken" || code === "bad-id" ? "login" : "both");
+      if (viaEmail && code === "taken") return fail("That email already has an account. Sign in instead.", "login");
+      fail(CREATE_ERRORS[code] ?? WRONG, code.endsWith("password") ? "password" : code === "taken" || code.startsWith("bad-") ? "login" : "both");
     } catch {
       setError({ text: "You seem to be offline. Try again.", on: "both" });
     } finally {
@@ -88,13 +99,31 @@ export function LoginForm({ accounts, start, google, fold = false, onLeave, then
     error && (error.on === box || error.on === "both") ? ({ "aria-invalid": true, "aria-describedby": `${id}-error` } as const) : {};
   const label = mode === "in" ? (busy ? "Signing in…" : "Sign in") : busy ? "Creating account…" : "Create account";
 
+  async function changed(as: string, password: string) {
+    const r = await fetch("/api/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ login: as, password }) }).catch(() => null);
+    if (r?.ok) return onDone();
+    // The new password is in place either way, so they only need to sign in with it.
+    setLogin(as);
+    setPassword("");
+    setChosen("in");
+    setResetting(false);
+    setError({ text: "Your password is changed. Sign in with the new one.", on: "none" });
+  }
+  if (resetting) {
+    return (
+      <div className={className}>
+        <ResetPassword start={login} onBack={() => setResetting(false)} onChanged={(as, password) => void changed(as, password)} />
+      </div>
+    );
+  }
+
   const viaGoogle = google && <GoogleButton to={google} onClick={onLeave} autoFocus={fold} />;
   if (viaGoogle && fold && !unfolded) {
     return (
       <div className={`flex flex-col gap-2 ${className}`}>
         {viaGoogle}
         <Button tone="plain" onClick={() => setUnfolded(true)}>
-          Use a login ID instead
+          Use a {name} instead
         </Button>
       </div>
     );
@@ -105,7 +134,7 @@ export function LoginForm({ accounts, start, google, fold = false, onLeave, then
     {viaGoogle && !fold && (
       <>
         {viaGoogle}
-        <p className="text-center text-[13px] text-muted">or use a login ID</p>
+        <p className="text-center text-[13px] text-muted">or use a {name}</p>
       </>
     )}
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -127,7 +156,7 @@ export function LoginForm({ accounts, start, google, fold = false, onLeave, then
       )}
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-login`} className="px-1 text-[14px] font-medium">
-          Login ID
+          {email ? "Login ID or email" : "Login ID"}
         </label>
         <div className="composer-card px-4 py-1">
           <input
@@ -169,10 +198,27 @@ export function LoginForm({ accounts, start, google, fold = false, onLeave, then
             {show ? "Hide" : "Show"}
           </Button>
         </div>
-        {mode === "new" && <p className="px-1 text-[13px] text-muted">At least {PASSWORD_MIN} characters. Keep it somewhere safe.</p>}
+        {mode === "new" && (
+          <p className="px-1 text-[13px] text-muted">
+            At least {PASSWORD_MIN} characters. {email ? "Only an account with an email can reset a forgotten password." : "Keep it somewhere safe."}
+          </p>
+        )}
+        {mode === "in" && email && (
+          <Button
+            tone="plain"
+            className="-my-1 self-end"
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              setResetting(true);
+            }}
+          >
+            Forgot password?
+          </Button>
+        )}
       </div>
       {error && (
-        <p id={`${id}-error`} role="alert" className="px-1 text-[14px] text-danger">
+        <p id={`${id}-error`} role="alert" className={`px-1 text-[14px] ${error.on === "none" ? "" : "text-danger"}`}>
           {error.text}
         </p>
       )}

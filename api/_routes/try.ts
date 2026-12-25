@@ -7,6 +7,7 @@ import { dbReady } from "../_lib/db.js";
 import { freeFailure, freeReady, makePicture, pictureKey } from "../_lib/free-picture.js";
 import { googleReady } from "../_lib/google.js";
 import { body } from "../_lib/http.js";
+import { emailReady } from "../_lib/neon-auth.js";
 import { refOf, tinyPreview } from "../_lib/preview.js";
 import { seal, unseal } from "../_lib/seal.js";
 import { addressKey, giveBack, take, used } from "../_lib/usage.js";
@@ -33,7 +34,7 @@ export async function GET(req: Request): Promise<Response> {
   } catch {
     ready = false;
   }
-  return json({ ready, signedIn: Boolean(s), accounts: dbReady(), google: googleReady(), left: Math.max(0, allowed - made), ...(process.env.FAL_MODE === "mock" ? { demoChat: true } : {}) });
+  return json({ ready, signedIn: Boolean(s), accounts: dbReady(), google: googleReady(), email: emailReady() && dbReady(), left: Math.max(0, allowed - made), ...(process.env.FAL_MODE === "mock" ? { demoChat: true } : {}) });
 }
 
 export async function POST(req: Request): Promise<Response> {

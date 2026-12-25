@@ -1,7 +1,7 @@
 /**
  * Logins, chat ownership and the daily run limit.
  * Logins come from LOGINS (added by the owner) or the accounts table (people who signed up),
- * both as salted scrypt hashes, never passwords. The session is one signed cookie, so the run count resets for someone who clears cookies: the real ceiling on spending
+ * both as salted scrypt hashes, never passwords. Email accounts are kept by Neon Auth (neon-auth.ts). The session is one signed cookie, so the run count resets for someone who clears cookies: the real ceiling on spending
  * is the cost cap on every run.
  */
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
@@ -18,7 +18,7 @@ export type Session = {
   since: number;
   /** Tied to the password: changing it ends every session that used the old one. */
   proof: string;
-  /** They signed up themselves, with a password or Google. Nothing changes such a password yet, so the signature is enough. */
+  /** They signed up themselves, with a password, an email or Google. The signature is enough: a new password doesn't end sessions already open. */
   made?: true;
   day: string;
   runs: number;
@@ -71,9 +71,9 @@ export function startSession(login: string, before: Session | null = null, made 
   return { ...kept, since: Date.now(), proof: made ? "" : (proofFor(login) ?? "") };
 }
 
-/** A session for someone Google vouched for. Their owner ID comes from Google's lasting ID, not the email. */
-export function startGoogleSession(sub: string, email: string, before: Session | null): Session {
-  const ownerId = ownerIdFor(`google:${sub}`);
+/** A session for someone Google or Neon Auth vouched for. Their owner ID comes from the lasting ID there, not the email. */
+export function startVouchedSession(by: "google" | "neon", id: string, email: string, before: Session | null): Session {
+  const ownerId = ownerIdFor(`${by}:${id}`);
   const { signedOut: _, ...kept }: Session = before?.ownerId === ownerId ? before : { login: email, ownerId, day: today(), runs: 0, since: 0, proof: "", made: true };
   return { ...kept, login: email, since: Date.now() };
 }

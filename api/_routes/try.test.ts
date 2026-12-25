@@ -152,7 +152,7 @@ test("planning has its own limit", async () => {
 test("a changed count cookie is worth nothing", async () => {
   const forged = cookieOf(await make()).replace(/\.1\./, ".-9.");
   const r = await GET(new Request("http://localhost/api/try", { headers: { cookie: forged } }));
-  expect(await r.json()).toEqual({ ready: true, signedIn: false, accounts: true, google: false, left: 2 });
+  expect(await r.json()).toEqual({ ready: true, signedIn: false, accounts: true, google: false, email: false, left: 2 });
 });
 
 test("signed in, the picture comes back open and the count belongs to the login", async () => {

@@ -292,7 +292,7 @@ test("once the chat makes real videos, the picture can go there", async () => {
   expect(await screen.findByRole("heading", { name: "Your picture is here" })).toBeInTheDocument();
 });
 
-test("nothing on the page moves or changes by itself", async () => {
+test("the headline and the pictures stay put by themselves", async () => {
   open("/", visitor);
   await screen.findByText(/2 free pictures today/);
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Make a picture just by typing");
