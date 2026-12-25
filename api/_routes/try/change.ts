@@ -11,7 +11,7 @@ import { isMove, type Move } from "../../../src/shared/moves.js";
 
 const SAME = "Keep the same subject, its shape, materials and colours.";
 const WORDS: Record<Move, string> = {
-  night: `The same scene as the reference picture, at night: a dark room or sky, one warm light source, deep shadows. ${SAME} Keep the framing.`,
+  night: `The same scene as the reference picture, at night: dark blue surroundings, with a warm lamp shining on the main subject so all of it is bright and clear. ${SAME} Keep the framing.`,
   closer: `A close-up of the main subject of the reference picture, filling the frame, shallow depth of field. ${SAME}`,
   angle: `The subject of the reference picture photographed from a clearly different camera angle. ${SAME}`,
   setting: `The subject of the reference picture in a new setting that suits it. ${SAME}`,

@@ -81,7 +81,7 @@ Follow one message through the code:
 - **History stays in one browser.** Sign in on another device and the list is empty. Up to 30 chats keep a saved copy. Links to fal's media can expire, and the card then says so.
 - **Limits are light.** Free pictures and sign-ups are counted in the database. The chat's run count lives in the signed cookie, so replaying an old cookie resets it. Wrong password tries are counted in the server's memory, so a fresh server starts from zero. The cost cap is the real ceiling.
 - **A forgotten password can't be reset.** Accounts made with a login ID have no email. Google sign-in avoids the problem.
-- **Next moves are not judged yet.** Changing a free picture (night, closer, three more) is built and tested with stand-in answers. I haven't seen how well the free model does it.
+- **Next moves vary.** On 25 December 2026 I tried three live: closer and a new angle kept the same object well, and night came out too dark, so I reworded it.
 - **New accounts can't start paid runs.** While runs cost real money, only logins I add can start one.
 - **Signing out ends the session in that browser only.** A copy of the cookie taken earlier works until 30 days after sign-in, or until the password changes or the login is removed.
 - **Anyone using the same browser profile can read its saved chats** with developer tools, even after you sign out.
